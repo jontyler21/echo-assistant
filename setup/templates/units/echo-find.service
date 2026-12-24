@@ -1,0 +1,7 @@
+[Unit]
+Description=Echo assistant: follow the Echo to a new network address
+
+[Service]
+Type=oneshot
+EnvironmentFile=@CONF@/echo.env
+ExecStart=/usr/bin/python3 -I @ROOT@/setup/echo_setup.py find-echo

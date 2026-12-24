@@ -1,0 +1,12 @@
+[Unit]
+Description=Echo assistant: web service behind the Echo's pages (127.0.0.1:5100 and 5101)
+
+[Service]
+EnvironmentFile=@CONF@/echo.env
+Environment=PYTHONUNBUFFERED=1
+ExecStart=@DATA@/venvs/main/bin/python -I @ROOT@/ha-scripts/claude_bridge.py
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=default.target

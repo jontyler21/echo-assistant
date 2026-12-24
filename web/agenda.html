@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=960,height=480,initial-scale=1,user-scalable=no">
+<title>Calendar</title>
+<meta name="description" content="Echo Show agenda: the next seven days of the shared family calendar.">
+<style>
+/* Agenda page. Echo Show 5, 960x480, inside WallPanel. Opened by voice ("show my calendar"):
+   the listener builds the seven days from HA's calendar.family and puts them in the URL #fragment
+   (base64url JSON), so the events never reach a server and the page needs no token or endpoint.
+   Top bar 52 px; today (and anything under way) in a wide card on the left, the next six days in a
+   compact list on the right; the bottom-right corner is left to the voice overlay's Talk button.
+   Every text 16 px or larger. ES5 only (old WebView). Goes back to the dashboard after 3 minutes. */
+  :root {
+    --font: Roboto, "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+    --bg: #0B0F17;
+    --card: #141A26;
+    --ink: #F2F4F8;
+    --ink-2: rgba(242,244,248,.80);
+    --ink-3: rgba(242,244,248,.62);
+    --hair: rgba(255,255,255,.12);
+    --accent: #8AB4F8;
+    --warn: #5a2723;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 960px; height: 480px; overflow: hidden; background: var(--bg); color: var(--ink);
+    font-family: var(--font); -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+  #top { position: absolute; left: 0; top: 0; width: 960px; height: 52px; display: flex; align-items: center;
+    padding: 0 16px; border-bottom: 1px solid var(--hair); }
+  #title { flex: 1; font-size: 24px; font-weight: 500; }
+  #asof { font-size: 18px; color: var(--ink-3); margin-left: 16px; white-space: nowrap; }
+  #asof.stale { color: #fff; background: var(--warn); padding: 4px 10px; border-radius: 10px; }
+  #home { margin-left: 16px; height: 38px; padding: 0 16px; border-radius: 19px; border: 1px solid var(--hair);
+    background: transparent; color: var(--ink-2); font: 400 18px var(--font); }
+  #today { position: absolute; left: 16px; top: 66px; width: 452px; height: 400px; background: var(--card);
+    border-radius: 16px; padding: 14px 18px; overflow: hidden; }
+  #today h2 { font-size: 22px; font-weight: 500; color: var(--accent); margin-bottom: 8px; }
+  #today .ev { display: flex; padding: 9px 0; border-top: 1px solid var(--hair); }
+  #today .ev:first-of-type { border-top: 0; }
+  #today .t { width: 118px; flex: none; font-size: 22px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+  #today .s { flex: 1; font-size: 24px; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #rest { position: absolute; left: 484px; top: 66px; width: 460px; height: 330px; overflow: hidden; }
+  .day { margin-bottom: 10px; }
+  .day h3 { font-size: 18px; font-weight: 500; color: var(--accent); margin-bottom: 2px; }
+  .day .ev { display: flex; font-size: 20px; line-height: 1.3; }
+  .day .t { width: 100px; flex: none; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+  .day .s { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .none { font-size: 20px; color: var(--ink-3); }
+  .more { font-size: 18px; color: var(--ink-3); }
+  #empty { display: none; position: absolute; left: 0; top: 52px; width: 960px; height: 428px; text-align: center;
+    padding-top: 150px; font-size: 30px; color: var(--ink-2); }
+</style>
+</head>
+<body>
+<div id="top"><div id="title">Calendar</div><div id="asof"></div><button id="home" type="button">Home</button></div>
+<div id="today"></div>
+<div id="rest"></div>
+<div id="empty">Say "show my calendar" to load it.</div>
+<script>
+(function () {
+  'use strict';
+  var HOME_AFTER_MS = 3 * 60 * 1000;
+  var homeTimer = null;
+  function $(id) { return document.getElementById(id); }
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  function decode(frag) {
+    var b = frag.replace(/-/g, '+').replace(/_/g, '/');
+    while (b.length % 4) b += '=';
+    var bin = atob(b), bytes = [];
+    for (var i = 0; i < bin.length; i++) bytes.push('%' + ('0' + bin.charCodeAt(i).toString(16)).slice(-2));
+    return JSON.parse(decodeURIComponent(bytes.join('')));
+  }
+  function evRows(items) {
+    var h = '';
+    for (var i = 0; i < items.length; i++) {
+      h += '<div class="ev"><div class="t">' + esc(items[i].t) + '</div><div class="s">' + esc(items[i].s) + '</div></div>';
+    }
+    return h;
+  }
+  function render() {
+    var d = null;
+    try { d = location.hash.length > 1 ? decode(location.hash.slice(1)) : null; } catch (e) { d = null; }
+    if (!d || !d.days || !d.days.length) {
+      $('today').style.display = $('rest').style.display = 'none';
+      $('empty').style.display = 'block';
+      return;
+    }
+    $('empty').style.display = 'none';
+    $('today').style.display = $('rest').style.display = 'block';
+    var a = $('asof');
+    if (d.asof) { a.textContent = 'As of ' + d.asof; a.className = 'stale'; }
+    else { a.textContent = ''; a.className = ''; }
+    var t = d.days[0];
+    var h = '<h2>' + esc(t.l) + '</h2>';
+    var TODAY_ROWS = 6;   // 6 rows of 46 px fit the 400 px card with its heading and the "more" line
+    h += t.i.length ? evRows(t.i.slice(0, TODAY_ROWS)) : '<div class="none">Nothing else today.</div>';
+    var tm = Math.max(0, t.i.length - TODAY_ROWS) + (t.m || 0);
+    if (tm) h += '<div class="more">and ' + tm + ' more</div>';
+    $('today').innerHTML = h;
+    var r = '';
+    for (var k = 1; k < d.days.length; k++) {
+      var x = d.days[k];
+      if (!x.i.length) continue;
+      r += '<div class="day"><h3>' + esc(x.l) + '</h3>' + evRows(x.i.slice(0, 3)) +
+           (Math.max(0, x.i.length - 3) + (x.m || 0) > 0 ? '<div class="more">and ' + (Math.max(0, x.i.length - 3) + (x.m || 0)) + ' more</div>' : '') + '</div>';
+    }
+    $('rest').innerHTML = r || '<div class="none">Nothing else in the next six days.</div>';
+    if (homeTimer) clearTimeout(homeTimer);
+    homeTimer = setTimeout(function () { location.href = 'dashboard.html'; }, HOME_AFTER_MS);
+  }
+  $('home').addEventListener('click', function () { location.href = 'dashboard.html'; });
+  window.addEventListener('hashchange', render);
+  render();
+})();
+</script>
+<script src="voice-overlay.js?v=11" data-tap="1"></script>
+</body>
+</html>

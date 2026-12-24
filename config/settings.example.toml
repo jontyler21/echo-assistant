@@ -1,0 +1,68 @@
+# Echo assistant settings. Copy to ~/.config/echo-assistant/settings.toml (the installer's "init" does it) and fill in.
+# Passwords and tokens go into secrets.env next to it, never here. Check with: python3 setup/echo_setup.py check
+
+[host]
+lan_ip = ""                      # this computer's address on your network, such as "10.0.0.5"; give it a fixed address in your router
+timezone = "UTC"                 # such as "Europe/Berlin"
+data_dir = "~/.local/share/echo-assistant"    # models, containers' files, generated configuration
+
+[echo]
+ip = ""                          # the Echo Show's address (it may change if mac is set: the find service follows it)
+mac = ""                         # its Wi-Fi address, such as "aa:bb:cc:dd:ee:ff"; empty = do not look for it when the address changes
+usb_serial = ""                  # from "adb devices" with the cable in; empty = Wi-Fi only
+volume_cap = 8                   # 1 to 15; the wake word is not heard reliably over louder music
+auto_dim = true                  # the screen follows the room light
+
+[home_assistant]
+run_container = true             # false = you already run Home Assistant on this computer
+config_dir = "~/.local/share/echo-assistant/homeassistant"    # its configuration folder (the one with configuration.yaml)
+weather_entity = "weather.home"
+calendar_entity = ""             # such as "calendar.family"; empty = no calendar answers
+light_entity = ""                # one light for "good night", "movie mode" and "bright lights"; empty = Jarvis says no light is set up
+notify_service = ""              # such as "mobile_app_my_phone", for alerts; empty = no phone alerts
+# up to two indoor climate entities for the home page
+climate = []                     # such as [{ entity = "climate.hall", label = "Hall" }]
+
+[assistant]
+spoken_ack = "Yes?"              # said after the wake word; empty = silent
+conversation = true              # keep the microphone open after a reply, so follow-ups need no wake word
+followup_seconds = 8
+spotify_device = "Echo Show 5"   # the Echo's name in Spotify Connect
+
+keep_heard_text = false          # true = keep what was said, to find mistakes: 90 days in ~/.local/state/echo-listener/heard.jsonl, and in the service log
+
+[local_model]                    # an OpenAI-compatible server on this computer (llama.cpp, vLLM, ...) with tool calling
+enabled = false                  # false = fixed phrases, Home Assistant and (if on) Claude only
+port = 8080
+model = ""                       # the model name the server reports
+
+[claude]                         # needs the Claude Code program, signed in. It runs with no tools, files or memory
+enabled = false
+program = "claude"
+show_sessions = false            # true = the Echo can show and say the names of your running Claude Code sessions and which one waits for you
+
+[search]
+searxng_url = ""                 # such as "http://127.0.0.1:8888/search"; empty = no web search
+
+[tv]                             # an Android TV through Home Assistant's "Android TV Remote" integration
+enabled = false
+remote_entity = ""
+player_entity = ""
+name = "TV"
+ip = ""                          # for waking it over the network and reading its screen
+mac = ""
+youtube_handle = ""              # such as "@name": the YouTube profile to pick when the TV asks who is watching; empty = do not pick
+disney_profile = ""              # the same for Disney+: the tile's label, such as "Access Anna's profile" without the quote marks
+
+[dog_camera]                     # clips, privacy mode and pictures from a Home Assistant camera (made for Reolink)
+enabled = false
+device = ""                      # the part of the entity names after the dot, such as "living_room" in binary_sensor.living_room_pet
+camera_entity = ""
+phone_wifi_sensor = ""           # a phone's Wi-Fi sensor: the lens is covered while it reports home_wifi
+home_wifi = ""
+bark_alerts = false
+
+[phone_remote]                   # a remote control page for your phone, over Tailscale only
+enabled = false
+public_origin = ""               # such as "https://my-pc.example.ts.net:8443"
+allowed_users = []               # Tailscale logins that may use it

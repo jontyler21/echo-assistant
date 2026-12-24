@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=960,height=480,initial-scale=1,user-scalable=no">
+<title>Art</title>
+<meta name="description" content="Echo Show idle art mode: slow rotation of public-domain paintings with a small clock. Tap anywhere to go home.">
+<style>
+/* Idle art mode. Echo Show 5, 960x480, inside WallPanel (so the mic guard keeps the mic).
+   Two stacked <img> layers crossfade; the next picture loads into the hidden layer, one at a time, and the
+   old one is released after the fade (the Echo is short of memory). Fixed 960x480 stage: nothing can shift.
+   Dark and dim: brightness belongs to echo-autodim, this page never touches it. ES5 only (old WebView).
+   Params: ?sec=60 seconds per picture (10..3600), ?n=1 start at that picture number.
+   Pictures: /local/art/NNN.jpg (960x480), list: /local/art/list.json [{f,t,a,y}]. Tap anywhere: /local/dashboard.html. */
+  :root { --font: Roboto, "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+          --bg: #0B0B0D; --ink: rgba(240,236,230,.86); --ink-2: rgba(240,236,230,.70); }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 960px; height: 480px; overflow: hidden; background: var(--bg); color: var(--ink);
+    font-family: var(--font); -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+  #stage { position: fixed; left: 0; top: 0; width: 960px; height: 480px; background: var(--bg); cursor: default; }
+  .pic { position: absolute; left: 0; top: 0; width: 960px; height: 480px; opacity: 0; background: var(--bg);
+    -webkit-transition: opacity 2.5s linear; transition: opacity 2.5s linear; }
+  .pic.on { opacity: 1; }
+  #cap { position: absolute; left: 14px; bottom: 12px; max-width: 700px; padding: 6px 12px; border-radius: 10px;
+    background: rgba(0,0,0,.52); font-size: 16px; line-height: 1.3; color: var(--ink);
+    -webkit-transition: opacity 1.2s linear; transition: opacity 1.2s linear; opacity: 0; }
+  #cap.on { opacity: 1; }
+  #cap b { font-weight: 500; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #cap span { color: var(--ink-2); display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #clock { position: absolute; right: 14px; top: 12px; padding: 4px 12px; border-radius: 10px;
+    background: rgba(0,0,0,.52); font-size: 24px; font-weight: 500; color: var(--ink); }
+  #empty { position: absolute; left: 0; top: 200px; width: 960px; text-align: center; font-size: 20px; color: var(--ink-2); display: none; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <img id="a" class="pic" alt="">
+  <img id="b" class="pic" alt="">
+  <div id="empty">No pictures yet. Tap to go home.</div>
+  <div id="clock">--:--</div>
+  <div id="cap"><b id="t"></b><span id="s"></span></div>
+</div>
+<script>
+(function () {
+  var BASE = '/local/art/';
+  var HOME = '/local/dashboard.html';
+  var q = {};
+  var parts = (location.search || '').replace(/^\?/, '').split('&');
+  for (var i = 0; i < parts.length; i++) { var kv = parts[i].split('='); if (kv[0]) q[kv[0]] = kv[1] || ''; }
+  var SEC = Math.max(10, Math.min(3600, parseInt(q.sec, 10) || 60));
+  var list = [], order = [], pos = -1, front = 'a', busy = false, timer = null;
+  var A = document.getElementById('a'), B = document.getElementById('b'), CAP = document.getElementById('cap');
+
+  function $(id) { return document.getElementById(id); }
+  function home() { location.href = HOME; }
+  $('stage').onclick = home;
+  if ('ontouchstart' in window) { $('stage').ontouchend = function (e) { if (e && e.preventDefault) { e.preventDefault(); } home(); }; }
+
+  function tick() {
+    var d = new Date(), h = d.getHours(), m = d.getMinutes();
+    var ap = h >= 12 ? ' PM' : ' AM'; h = h % 12; if (h === 0) { h = 12; }
+    $('clock').textContent = h + ':' + (m < 10 ? '0' : '') + m + ap;
+  }
+  tick(); setInterval(tick, 10000);
+
+  function shuffle(n) {
+    var a = [], i, j, t;
+    for (i = 0; i < n; i++) { a.push(i); }
+    for (i = n - 1; i > 0; i--) { j = Math.floor(Math.random() * (i + 1)); t = a[i]; a[i] = a[j]; a[j] = t; }
+    return a;
+  }
+
+  function show(layerId, item) {          // crossfade: new layer on, old layer off, old picture released afterwards
+    var nu = layerId === 'a' ? A : B, old = layerId === 'a' ? B : A;
+    nu.className = 'pic on'; old.className = 'pic';
+    CAP.className = '';
+    document.title = item.t + ' | ' + item.a + (item.y ? ' | ' + item.y : '');   /* the voice guide reads this */
+    setTimeout(function () {
+      $('t').textContent = item.t;
+      $('s').textContent = item.a + (item.y ? ', ' + item.y : '');
+      CAP.className = 'on';
+    }, 1300);
+    setTimeout(function () { if (old.className.indexOf('on') < 0) { old.removeAttribute('src'); } }, 3200);
+    front = layerId;
+  }
+
+  function next(first) {
+    if (busy || !list.length) { return; }
+    busy = true;
+    pos = (pos + 1) % order.length;
+    if (pos === 0 && !first) { order = shuffle(list.length); }
+    var item = list[order[pos]];
+    var layerId = first ? 'a' : (front === 'a' ? 'b' : 'a');
+    var img = layerId === 'a' ? A : B;
+    var done = false;
+    img.onload = function () { if (done) { return; } done = true; busy = false; show(layerId, item); };
+    img.onerror = function () { if (done) { return; } done = true; busy = false; setTimeout(function () { next(first); }, 2000); };
+    img.src = BASE + item.f;
+  }
+
+  function start() {
+    var x = new XMLHttpRequest();
+    x.open('GET', BASE + 'list.json?v=' + Math.floor(new Date().getTime() / 3600000), true);
+    x.onreadystatechange = function () {
+      if (x.readyState !== 4) { return; }
+      var ok = false;
+      if (x.status === 200) {
+        try { list = JSON.parse(x.responseText); ok = list.length > 0; } catch (e) { ok = false; }
+      }
+      if (!ok) { $('empty').style.display = 'block'; setTimeout(start, 30000); return; }
+      $('empty').style.display = 'none';
+      order = shuffle(list.length);
+      var n = parseInt(q.n, 10);
+      if (n >= 1 && n <= list.length) { order.unshift(n - 1); }
+      pos = -1;
+      next(true);
+      if (timer) { clearInterval(timer); }
+      timer = setInterval(function () { next(false); }, SEC * 1000);
+    };
+    x.send();
+  }
+  start();
+})();
+</script>
+</body>
+</html>

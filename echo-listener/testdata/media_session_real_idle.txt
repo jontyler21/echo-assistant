@@ -1,0 +1,46 @@
+MEDIA SESSION SERVICE (dumpsys media_session)
+
+3 sessions listeners.
+Global priority session is null
+User Records:
+Record for full_user=0
+  Volume key long-press listener: null
+  Volume key long-press listener package: 
+  Media key listener: null
+  Media key listener package: 
+  OnMediaKeyEventDispatchedListener: added 0 listener(s)
+  OnMediaKeyEventSessionChangedListener: added 0 listener(s)
+  Last MediaButtonReceiver: null
+  Media button session is null
+  Sessions Stack - have 2 sessions:
+    spotify-media-session com.spotify.music/spotify-media-session (userId=0)
+      ownerPid=14054, ownerUid=10154, userId=0
+      package=com.spotify.music
+      launchIntent=null
+      mediaButtonReceiver=MBR {pi=PendingIntent{8cdf192: PendingIntentRecord{8368763 com.spotify.music broadcastIntent}}, type=1}
+      active=true
+      flags=3
+      rating type=2
+      controllers: 1
+      state=PlaybackState {state=7, position=-1, buffered position=0, speed=0.0, updated=56340111, actions=141312, custom actions=[], active item id=-1, error=Please login to use Spotify. [110]}
+      audioAttrs=AudioAttributes: usage=USAGE_MEDIA content=CONTENT_TYPE_UNKNOWN flags=0x800 tags= bundle=null
+      volumeType=1, controlType=2, max=0, current=0
+      metadata: null
+      queueTitle=, size=0
+    BluetoothMediaBrowserService com.android.bluetooth/BluetoothMediaBrowserService (userId=0)
+      ownerPid=595, ownerUid=1002, userId=0
+      package=com.android.bluetooth
+      launchIntent=null
+      mediaButtonReceiver=null
+      active=false
+      flags=3
+      rating type=0
+      controllers: 0
+      state=PlaybackState {state=7, position=0, buffered position=0, speed=0.0, updated=23589, actions=0, custom actions=[], active item id=-1, error=‎‏‎‎‎‎‎‏‎‏‏‏‎‎‎‎‎‏‎‎‎‎‎‏‏‏‎‏‏‏‏‏‎‏‎‏‏‏‎‎‎‎‎‏‏‎‎‏‏‏‏‏‎‏‏‏‎‏‎‏‎‎‏‎‎‎‎‏‏‏‎‏‏‎‎‏‎‏‏‏‎‎‎‏‏‎‏‏‏‎‏‏‎‎‏‎Bluetooth audio disconnected‎‏‎‎‏‎}
+      audioAttrs=AudioAttributes: usage=USAGE_MEDIA content=CONTENT_TYPE_UNKNOWN flags=0x800 tags= bundle=null
+      volumeType=1, controlType=2, max=0, current=0
+      metadata: null
+      queueTitle=‎‏‎‎‎‎‎‏‎‏‏‏‎‎‎‎‎‏‎‎‎‎‎‏‏‏‎‏‏‏‏‏‏‏‎‏‏‏‏‏‎‏‎‎‎‎‏‎‎‏‎‏‏‏‎‎‎‎‎‎‎‏‎‏‎‎‎‎‎‏‎‏‏‏‎‏‎‏‏‏‏‎‏‎‏‏‎‏‎‏‎‎‎‏‏‎‎Now Playing‎‏‎‎‏‎, size=0
+Audio playback (lastly played comes first)
+  uid=10142 packages=com.android.systemui 
+  uid=10151 packages=xyz.wallpanel.app 

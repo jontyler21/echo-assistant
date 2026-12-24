@@ -1,0 +1,116 @@
+# Written by echo_setup.py; run it again after changing the settings. Home Assistant reads it through
+#   homeassistant:
+#     packages: !include_dir_named packages
+# The Echo's screen, volume and notifications use the Home Assistant app on the Echo, with the device name "Echo Show 5".
+shell_command:
+  echo_fetch_news: "python3 -I /config/scripts/fetch_news.py"
+  echo_open_claude: "python3 -I /config/scripts/mqtt_pub.py @ECHO_WALLPANEL_TOPIC@/command '{\"url\": \"@ECHO_HA_LAN_URL@/local/claude-dashboard.html\"}'"
+  echo_open_home: "python3 -I /config/scripts/mqtt_pub.py @ECHO_WALLPANEL_TOPIC@/command '{\"url\": \"@ECHO_HA_LAN_URL@/local/dashboard.html\"}'"
+
+automation:
+  - id: echo_fetch_news
+    alias: "Echo: news headlines"
+    mode: single
+    triggers:
+      - trigger: time_pattern
+        minutes: /15
+      - trigger: homeassistant
+        event: start
+    actions:
+      - action: shell_command.echo_fetch_news
+  - id: echo_go_home
+    alias: "Echo: home page"
+    triggers:
+      - trigger: conversation
+        command: [go home, show home, home dashboard, main dashboard, go back]
+    actions:
+      - action: shell_command.echo_open_home
+# BEGIN CLAUDE
+  - id: echo_open_claude
+    alias: "Echo: Claude page"
+    triggers:
+      - trigger: conversation
+        command: [open claude, show claude, claude dashboard]
+    actions:
+      - action: shell_command.echo_open_claude
+# END CLAUDE
+  - id: echo_screen_dim
+    alias: "Echo: dim the screen"
+    triggers:
+      - trigger: conversation
+        command: [dim the screen, dim screen, screen dim, make the screen darker, screen darker]
+    actions:
+      - action: notify.mobile_app_echo_show_5
+        data:
+          message: command_screen_brightness_level
+          data: {command: 40}
+      - set_conversation_response: Screen dimmed.
+  - id: echo_screen_bright
+    alias: "Echo: brighten the screen"
+    triggers:
+      - trigger: conversation
+        command: [brighten the screen, screen bright, full brightness, make the screen brighter, screen brighter, screen on, turn the screen on, wake the screen]
+    actions:
+      - action: notify.mobile_app_echo_show_5
+        data:
+          message: command_screen_on
+      - action: notify.mobile_app_echo_show_5
+        data:
+          message: command_screen_brightness_level
+          data: {command: 255}
+      - set_conversation_response: Screen brightened.
+  - id: echo_volume
+    alias: "Echo: volume"
+    mode: single
+    triggers:
+      - trigger: conversation
+        id: up
+        command: [volume up, louder, turn it up, speak louder]
+      - trigger: conversation
+        id: down
+        command: [volume down, quieter, softer, turn it down, speak softer]
+      - trigger: conversation
+        id: set
+        command: ["set the volume to {level}", "set volume to {level}", "volume {level}"]
+    actions:
+      - variables:
+          current: "{{ states('sensor.echo_show_5_volume_level_music') | int(5) }}"
+          target: >-
+            {% set words = {'one': 1, 'two': 2, 'three': 3, 'four': 4, 'five': 5, 'six': 6, 'seven': 7, 'eight': 8, 'nine': 9, 'ten': 10,
+              'eleven': 11, 'twelve': 12, 'thirteen': 13, 'fourteen': 14, 'fifteen': 15, 'max': 15, 'maximum': 15} %}
+            {% if trigger.id == 'up' %}{% set n = current | int + 2 %}
+            {% elif trigger.id == 'down' %}{% set n = current | int - 2 %}
+            {% else %}{% set raw = trigger.slots.level | lower | trim | regex_replace('[.!?]', '') %}
+            {% set n = words[raw] if raw in words else (raw | regex_replace('[^0-9]', '') | int(current | int)) %}{% endif %}
+            {{ [[n, 1] | max, @ECHO_HARD_VOLUME_CAP@] | min }}
+      - action: notify.mobile_app_echo_show_5
+        data:
+          message: command_volume_level
+          data:
+            media_stream: music_stream
+            command: "{{ target | int }}"
+      - set_conversation_response: "Volume {{ target | int }}."
+# BEGIN LIGHT
+
+script:
+  good_night:
+    alias: Good night
+    sequence:
+      - action: light.turn_off
+        target: {entity_id: @ECHO_LIGHT_ENTITY@}
+        continue_on_error: true
+  movie_mode:
+    alias: Movie mode
+    sequence:
+      - action: light.turn_on
+        target: {entity_id: @ECHO_LIGHT_ENTITY@}
+        data: {brightness_pct: 10}
+        continue_on_error: true
+  bright_lights:
+    alias: Bright lights
+    sequence:
+      - action: light.turn_on
+        target: {entity_id: @ECHO_LIGHT_ENTITY@}
+        data: {brightness_pct: 100}
+        continue_on_error: true
+# END LIGHT

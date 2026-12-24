@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=960,height=480,initial-scale=1,user-scalable=no">
+<title>Cooking</title>
+<meta name="description" content="Echo Show cooking mode: the current recipe step, named timers and a touch bar.">
+<style>
+/* Cooking mode. Echo Show 5, 960x480, inside WallPanel (so the mic guard never stops the mic).
+   Layout from the design: top bar 44 px, step card 640 px wide with 34 px step text, timer column 320 px
+   with 56 px countdowns, touch bar 96 px (Back / Repeat / Next / Ingredients, 150 px+ each) that leaves the
+   bottom-right corner to the voice overlay's Talk button. Every text 16 px or larger. ES5 only (old WebView).
+   State: bridge GET /api/kitchen (long poll, nginx 8443 /bridge/); buttons: POST /api/kitchen_cmd. */
+  :root {
+    --font: Roboto, "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+    --bg: #14110F;
+    --card: #201B18;
+    --card-2: #2A2420;
+    --ink: #F6F1EA;
+    --ink-2: rgba(246,241,234,.80);
+    --ink-3: rgba(246,241,234,.62);
+    --hair: rgba(255,255,255,.12);
+    --accent: #E8A15B;
+    --accent-ink: #1B1208;
+    --alarm: #D9443A;
+    --ok: #7CC08A;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 960px; height: 480px; overflow: hidden; background: var(--bg); color: var(--ink);
+    font-family: var(--font); -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+  #top { position: absolute; left: 0; top: 0; width: 960px; height: 44px; display: flex; align-items: center;
+    padding: 0 16px; border-bottom: 1px solid var(--hair); }
+  #title { flex: 1; font-size: 22px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #meta { font-size: 20px; color: var(--ink-2); white-space: nowrap; margin-left: 16px; font-variant-numeric: tabular-nums; }
+  #home { margin-left: 16px; height: 36px; padding: 0 14px; border-radius: 18px; border: 1px solid var(--hair);
+    background: transparent; color: var(--ink-2); font: 400 18px var(--font); }
+  #main { position: absolute; left: 0; top: 44px; width: 640px; height: 340px; padding: 18px 20px 10px 20px; overflow: hidden; }
+  #step { font-size: 34px; line-height: 1.25; font-weight: 400; }
+  #chip { display: none; margin-top: 14px; font-size: 20px; color: var(--accent-ink); background: var(--accent);
+    border-radius: 18px; padding: 6px 14px; }
+  #chip.on { display: inline-block; }
+  #note { margin-top: 12px; font-size: 20px; color: var(--ink-3); }
+  #heard { margin-top: 8px; font-size: 20px; color: var(--accent); }
+  #ings { display: none; font-size: 22px; line-height: 1.3; }
+  #ings.on { display: block; }
+  #ings .col { float: left; width: 50%; padding-right: 14px; }
+  #ings .row { margin-bottom: 6px; }
+  #ings b { font-weight: 700; }
+  #ings .more { clear: both; font-size: 18px; color: var(--ink-3); padding-top: 4px; }
+  #side { position: absolute; left: 640px; top: 44px; width: 320px; height: 340px; padding: 12px 14px 0 4px; }
+  .tile { background: var(--card); border-radius: 14px; padding: 4px 14px 2px 14px; margin-bottom: 8px; height: 94px; }
+  .tile .n { font-size: 20px; color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tile .c { font-size: 56px; line-height: 62px; font-weight: 500; font-variant-numeric: tabular-nums; }
+  .tile.ring { background: var(--alarm); }
+  .tile.ring .n { color: #fff; }
+  #more { font-size: 18px; line-height: 22px; color: var(--ink-3); padding-left: 4px; }
+  #notimers { font-size: 20px; color: var(--ink-3); padding: 10px 4px; line-height: 1.35; }
+  #bar { position: absolute; left: 0; top: 384px; width: 960px; height: 96px; padding: 12px 16px; border-top: 1px solid var(--hair); }
+  #bar button { float: left; width: 152px; height: 72px; margin-right: 12px; border-radius: 16px; border: 0;
+    background: var(--card-2); color: var(--ink); font: 500 24px var(--font); }
+  #bar button:active, #bar button.sent { background: var(--accent); color: var(--accent-ink); }
+  #bar button.next { background: #3A2E25; }
+  #bar.off button { opacity: .45; }
+  #banner { display: none; position: absolute; left: 0; top: 0; width: 960px; height: 96px; background: var(--alarm);
+    color: #fff; font-size: 48px; font-weight: 700; line-height: 96px; text-align: center; z-index: 10; }
+  #banner.on { display: block; }
+  #banner small { font-size: 20px; font-weight: 400; margin-left: 18px; }
+  #stale { display: none; position: absolute; right: 16px; top: 52px; font-size: 18px; background: #5a2723; color: #fff;
+    padding: 4px 10px; border-radius: 10px; z-index: 5; }
+  #stale.on { display: block; }
+</style>
+</head>
+<body>
+<div id="top"><div id="title">Cooking</div><div id="meta"></div><button id="home" type="button">Home</button></div>
+<div id="main">
+  <div id="step">Loading…</div>
+  <div id="chip"></div>
+  <div id="ings"></div>
+  <div id="note"></div>
+  <div id="heard"></div>
+</div>
+<div id="side"><div id="tiles"></div><div id="more"></div><div id="notimers">No timers.<br>Say, set a timer for ten minutes.</div></div>
+<div id="bar" class="off">
+  <button type="button" data-cmd="back">Back</button>
+  <button type="button" data-cmd="repeat">Repeat</button>
+  <button type="button" class="next" data-cmd="next">Next</button>
+  <button type="button" data-cmd="ingredients">Ingredients</button>
+</div>
+<div id="banner"></div>
+<div id="stale">Screen not updating</div>
+<script>
+(function () {
+  'use strict';
+  var BRIDGE = window.COOKING_BRIDGE || ('https://' + (location.hostname || '192.0.2.20') + ':8443/bridge');
+  var STALE_MS = 30000;          // long poll waits 20 s; no answer for this long = say so on screen
+  var seq = -1, st = { on: false, timers: [] }, offset = 0, lastOk = Date.now(), failing = 0;
+  function $(id) { return document.getElementById(id); }
+  function text(el, s) { el.textContent = s == null ? '' : String(s); }
+
+  function fmt(sec) {
+    sec = Math.max(0, Math.ceil(sec));
+    var h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s = sec % 60;
+    var ss = (s < 10 ? '0' : '') + s;
+    if (h) return h + ':' + (m < 10 ? '0' : '') + m + ':' + ss;
+    return m + ':' + ss;
+  }
+  function nowS() { return Date.now() / 1000 + offset; }   // the bridge's clock, not the Echo's
+
+  function renderTimers() {
+    var ts = st.timers || [], box = $('tiles'), ring = [], i, html = '';
+    for (i = 0; i < ts.length; i++) if (ts[i].state === 'ringing') ring.push(ts[i].name);
+    var shown = ts.slice(0, 3);
+    if (box.childNodes.length !== shown.length) {
+      for (i = 0; i < shown.length; i++) html += '<div class="tile"><div class="n"></div><div class="c"></div></div>';
+      box.innerHTML = html;
+    }
+    for (i = 0; i < shown.length; i++) {
+      var t = shown[i], el = box.childNodes[i];
+      el.className = 'tile' + (t.state === 'ringing' ? ' ring' : '');
+      text(el.childNodes[0], t.name);
+      text(el.childNodes[1], t.state === 'ringing' ? 'Done' : fmt(t.end - nowS()));
+    }
+    text($('more'), ts.length > 3 ? '+' + (ts.length - 3) + ' more' : '');
+    $('notimers').style.display = ts.length ? 'none' : 'block';
+    var b = $('banner');
+    if (ring.length) {
+      b.innerHTML = '';
+      b.appendChild(document.createTextNode((ring.length === 1 ? ring[0] : ring.join(' and ')).toUpperCase() + ' IS DONE'));
+      var sm = document.createElement('small'); sm.textContent = 'tap to stop'; b.appendChild(sm);
+      b.className = 'on';
+    } else { b.className = ''; }
+  }
+
+  function render() {
+    var s = st, step = $('step'), ings = $('ings');
+    text($('heard'), s.heard ? 'Heard: ' + s.heard + '. Say next, back or repeat.' : '');
+    $('bar').className = s.on && s.state !== 'fetching' ? '' : 'off';
+    $('chip').className = '';
+    ings.className = '';
+    step.style.display = 'block';
+    if (!s.on) {
+      text($('title'), 'Cooking');
+      text($('meta'), '');
+      text(step, s.msg ? s.msg + '.' : 'Not cooking right now.');
+      text($('note'), 'Say: start cooking, and a dish. Or say: go home.');
+      return;
+    }
+    if (s.state === 'fetching') {
+      text($('title'), s.dish || 'Recipe');
+      text($('meta'), '');
+      text(step, 'Getting the recipe for ' + (s.dish || 'your dish') + '…');
+      text($('note'), 'About ten seconds.');
+      return;
+    }
+    text($('title'), s.title || 'Recipe');
+    var meta = s.servings + ' serving' + (s.servings === 1 ? '' : 's');
+    if (s.state === 'step' || s.state === 'ingredients') meta = 'Step ' + (s.step + 1) + ' of ' + s.steps_n + '  ·  ' + meta;
+    text($('meta'), meta);
+    var src = s.source === 'claude' ? 'Recipe from Claude, not a tested recipe.' : s.source === 'favorite' || s.source === 'saved' ? 'From your saved recipes.' : '';
+    if (s.state === 'overview') {
+      text(step, (s.title || '') + (s.total_minutes ? ', about ' + s.total_minutes + ' minutes' : '') + '.');
+      text($('note'), 'Say ingredients, or say start. ' + src);
+      return;
+    }
+    if (s.state === 'ingredients') {
+      step.style.display = 'none';
+      var list = s.ingredients || [], half = Math.ceil(Math.min(list.length, 16) / 2), out = ['', ''], i;
+      for (i = 0; i < Math.min(list.length, 16); i++) {
+        out[i < half ? 0 : 1] += '<div class="row"><b>' + esc(list[i].amount) + '</b> ' + esc(list[i].item) + '</div>';
+      }
+      ings.innerHTML = '<div class="col">' + out[0] + '</div><div class="col">' + out[1] + '</div>' +
+        (list.length > 16 ? '<div class="more">+' + (list.length - 16) + ' more; say, how much, and the name</div>' : '');
+      ings.className = 'on';
+      text($('note'), '');
+      return;
+    }
+    if (s.state === 'done') {
+      text(step, 'That was the last step.');
+      text($('note'), 'Say save this recipe, or stop cooking.');
+      return;
+    }
+    text(step, s.step_text || '');
+    step.style.fontSize = (s.step_text || '').length > 200 ? '30px' : '';   // the longest steps still fit
+    if (s.step_timer) {
+      var tn = String(s.step_timer.name || 'Step');
+      text($('chip'), tn.charAt(0).toUpperCase() + tn.slice(1) + ' ' + fmt(s.step_timer.seconds) + ', say start the timer');
+      $('chip').className = 'on';
+    }
+    text($('note'), '');
+  }
+  function esc(s) { var d = document.createElement('div'); d.textContent = s == null ? '' : String(s); return d.innerHTML; }
+
+  function poll() {
+    var xhr = new XMLHttpRequest();
+    xhr.open('GET', BRIDGE + '/api/kitchen?since=' + seq + '&wait=' + (seq < 0 ? 0 : 20), true);
+    xhr.timeout = 30000;
+    xhr.onload = function () {
+      var d = null;
+      try { d = JSON.parse(xhr.responseText); } catch (e) { d = null; }
+      if (xhr.status === 200 && d && typeof d.seq === 'number') {
+        lastOk = Date.now(); failing = 0;
+        offset = (typeof d.now === 'number') ? d.now - Date.now() / 1000 : offset;
+        if (d.seq !== seq || !d.alive) { seq = d.seq; st = d.state || { on: false }; render(); renderTimers(); }
+        $('stale').className = d.alive ? '' : 'on';
+        setTimeout(poll, 50);
+      } else { retry(); }
+    };
+    xhr.onerror = xhr.ontimeout = retry;
+    xhr.send();
+  }
+  function retry() { failing++; setTimeout(poll, failing > 3 ? 5000 : 1500); }
+
+  function send(cmd, el) {
+    var xhr = new XMLHttpRequest();
+    xhr.open('POST', BRIDGE + '/api/kitchen_cmd', true);
+    xhr.setRequestHeader('Content-Type', 'application/json');
+    xhr.send(JSON.stringify({ cmd: cmd }));
+    if (el) { el.className += ' sent'; setTimeout(function () { el.className = el.className.replace(' sent', ''); }, 350); }
+  }
+  var btns = document.querySelectorAll('#bar button');
+  for (var i = 0; i < btns.length; i++) {
+    btns[i].addEventListener('click', (function (b) { return function () {
+      if (!st.on || st.state === 'fetching') return;
+      send(b.getAttribute('data-cmd'), b);
+    }; })(btns[i]));
+  }
+  $('banner').addEventListener('click', function () { send('ack'); $('banner').className = ''; });
+  $('home').addEventListener('click', function () { location.href = 'dashboard.html'; });
+
+  setInterval(function () {
+    renderTimers();
+    if (Date.now() - lastOk > STALE_MS) $('stale').className = 'on';
+  }, 250);
+  render(); renderTimers();
+  poll();
+})();
+</script>
+<script src="voice-overlay.js?v=11" data-tap="1"></script>
+</body>
+</html>

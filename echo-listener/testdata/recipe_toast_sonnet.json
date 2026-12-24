@@ -1,0 +1,40 @@
+{
+ "title": "Buttered Toast",
+ "servings": 2,
+ "total_minutes": 5,
+ "ingredients": [
+  {
+   "qty": 4,
+   "unit": "slices",
+   "item": "sandwich bread"
+  },
+  {
+   "qty": 2,
+   "unit": "tbsp",
+   "item": "butter",
+   "note": "softened"
+  },
+  {
+   "qty": null,
+   "unit": "",
+   "item": "salt",
+   "note": "to taste, optional"
+  }
+ ],
+ "steps": [
+  {
+   "text": "Set the butter out to soften while you get the bread and toaster ready."
+  },
+  {
+   "text": "Place the bread in the toaster and toast until golden brown. Work in batches if needed.",
+   "timer_seconds": 150,
+   "timer_name": "toast bread"
+  },
+  {
+   "text": "Spread the butter over the hot toast right away, reaching all the way to the edges."
+  },
+  {
+   "text": "Sprinkle with salt if you like, slice, and serve warm."
+  }
+ ]
+}

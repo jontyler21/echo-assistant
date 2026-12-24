@@ -1,0 +1,13 @@
+[Unit]
+Description=Echo assistant: screen brightness follows the room light
+After=echo-adb.service
+
+[Service]
+EnvironmentFile=@CONF@/echo.env
+ExecStart=/usr/bin/python3 -I @ROOT@/echo-ops/autodim.py
+Nice=10
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=default.target

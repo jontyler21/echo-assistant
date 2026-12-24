@@ -1,0 +1,5 @@
+kokoro-onnx==0.6.1
+piper-tts==1.8.0
+wyoming==1.11.0
+soundfile
+numpy

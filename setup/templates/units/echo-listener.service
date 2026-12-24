@@ -1,0 +1,18 @@
+[Unit]
+Description=Echo assistant: listens, understands, acts and answers
+Wants=network-online.target echo-tts.service
+After=network-online.target echo-bridge.service echo-tts.service
+StartLimitIntervalSec=300
+StartLimitBurst=10
+
+[Service]
+EnvironmentFile=@CONF@/echo.env
+Environment=PYTHONUNBUFFERED=1
+ExecStartPre=/usr/bin/python3 -I @ROOT@/setup/echo_setup.py check --quiet
+ExecStart=@DATA@/venvs/main/bin/python -I @ROOT@/echo-listener/echo_listener.py
+Restart=always
+RestartSec=5
+TimeoutStopSec=10
+
+[Install]
+WantedBy=default.target

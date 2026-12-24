@@ -1,0 +1,35 @@
+# Containers for the Echo assistant. Written for `docker compose --env-file ~/.config/echo-assistant/echo.env`; the installer prints the command.
+# Every image is pinned by digest: an update is a deliberate change here.
+name: echo-assistant
+services:
+  whisper:            # speech to text; needs the Parakeet model (setup: models)
+    image: rhasspy/wyoming-whisper@sha256:7f7a34703ccf5ba6bb9343be6c9194caa9422ef2be0cdadb2ea577f092b3dfdd
+    restart: unless-stopped
+    ports: ["127.0.0.1:10300:10300"]
+    volumes: ["${ECHO_DATA_DIR:?run setup first}/models/whisper:/data:ro"]
+    command: ["--uri", "tcp://0.0.0.0:10300", "--data-dir", "/data", "--device", "cpu", "--language", "en", "--stt-library", "sherpa",
+              "--model", "sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8", "--local-files-only"]
+  openwakeword:       # "hey jarvis"; the patch adds the score to each detection
+    image: rhasspy/wyoming-openwakeword@sha256:52cb1168731a1849fc28cf339c935fde58746bbabc94226668a40ef6ddf5d42b
+    restart: unless-stopped
+    ports: ["127.0.0.1:10400:10400"]
+    volumes: ["${ECHO_ROOT:?}/echo-ops/containers/wake-patch/handler.py:/usr/src/wyoming_openwakeword/handler.py:ro"]
+    command: ["--preload-model", "hey_jarvis"]
+  mosquitto:          # 1883: this computer only, no password. 1884: the Echo, with a password and only its own topics
+    image: eclipse-mosquitto@sha256:fa12172a051310efe5bcb7a6a11b77bd5faacb82cbacd7742aa758bf024fd8e4
+    restart: unless-stopped
+    user: "${ECHO_UID:?}:${ECHO_GID:?}"
+    ports: ["127.0.0.1:1883:1883", "${ECHO_HOST_IP:?}:1884:1884"]
+    volumes: ["${ECHO_DATA_DIR}/mosquitto:/mosquitto"]
+  nginx:              # https://<this computer>:8443 for the Echo's pages; only this computer and the Echo are let in
+    image: nginx@sha256:25a0ee122bb000ec1286aa01f6dd34c8e01fb1a2c730e723398c513093cdc2c8
+    restart: unless-stopped
+    network_mode: host
+    volumes: ["${ECHO_DATA_DIR}/nginx/conf.d:/etc/nginx/conf.d:ro", "${ECHO_DATA_DIR}/nginx/tls:/etc/nginx/ssl:ro"]
+  homeassistant:
+    profiles: ["homeassistant"]
+    image: ghcr.io/home-assistant/home-assistant@sha256:fa89e5dd48140095bf5294949a4c8fdf5fd1bcf25bd2ef5b94638a68a140bbae
+    restart: unless-stopped
+    network_mode: host
+    environment: ["TZ=${ECHO_TIMEZONE:-UTC}", "ECHO_HA_LAN_URL=${ECHO_HA_LAN_URL:?}"]
+    volumes: ["${ECHO_HA_CONFIG_DIR:?}:/config", "/run/dbus:/run/dbus:ro"]

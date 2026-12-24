@@ -1,0 +1,12 @@
+[Unit]
+Description=Echo assistant: keeps the connection to the Echo and its firewall rules
+After=network-online.target
+
+[Service]
+EnvironmentFile=@CONF@/echo.env
+ExecStart=/bin/bash @ROOT@/echo-adb/keepalive.sh
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=default.target

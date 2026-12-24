@@ -1,0 +1,128 @@
+# Installing
+
+Do [echo.md](echo.md) first. The addresses here are examples: 10.0.0.5 is the computer and 10.0.0.9 the Echo.
+
+## 1. Programs on the computer
+
+Docker with the compose plugin, adb, bubblewrap, curl, ffmpeg, ImageMagick, openssl, qrencode, speexdsp, uv, clang and lld. On Arch Linux:
+
+    sudo pacman -S docker docker-compose android-tools bubblewrap curl ffmpeg imagemagick openssl qrencode speexdsp uv clang lld
+
+Your user must be able to run `docker` and `adb`. Services should start without you logging in:
+
+    sudo loginctl enable-linger "$USER"
+
+Use a firewall on the computer. Let the Echo's address in to TCP ports 8123, 8443 and 1884, and the devices you use Home Assistant from in to 8123.
+Without one, everybody on your network can reach Home Assistant's login page and the files of the Echo's pages, the last spoken reply included.
+
+Put this folder somewhere without spaces in its path. The services run from it.
+
+## 2. Settings
+
+    python3 setup/echo_setup.py init
+
+Fill in `~/.config/echo-assistant/settings.toml`. Only the two addresses are required; start with every optional part off and add them one at a time.
+`secrets.env` next to it needs a Home Assistant token. If you have no Home Assistant yet, put 20 or more letters there for now and replace them in step 5.
+
+    python3 setup/echo_setup.py check
+
+## 3. Packages and models
+
+    python3 setup/echo_setup.py venvs
+    python3 setup/echo_setup.py models
+
+About 1 GB. Every file is compared with a checksum, and one that does not match is not kept.
+
+## 4. Install
+
+    python3 setup/echo_setup.py install --dry-run
+    python3 setup/echo_setup.py install
+
+The first command shows every file it would write. The installer never uses root, never replaces a file it did not write unless you add `--replace`,
+and can be run again after every change to the settings. Keep this folder where it is afterwards: the services run from it.
+
+It then prints a `docker compose` command. Run that one.
+
+## 5. Home Assistant
+
+Open `http://10.0.0.5:8123`, make an account, and
+
+1. add the MQTT integration: broker `127.0.0.1`, port 1883, no user name;
+2. make a long-lived access token (your profile, Security) and put it in `secrets.env`; run `install` again and
+   `docker exec echo-assistant-nginx-1 nginx -s reload` (later, `install --start` does both);
+3. set your home's place, so the weather is right. If your weather entity is not `weather.home`, put its name in the settings.
+
+If you already run Home Assistant on this computer: this works with the container version that has its settings in `/config` and uses the host's network.
+Other kinds cannot run the news and page commands as they are. Set `run_container = false` and `config_dir`, and add
+`packages: !include_dir_named packages` below `homeassistant:` in its `configuration.yaml`, then restart it. The installer needs write access to that folder and says so if
+it has none. The other containers use ports 1883, 1884, 8443, 10300 and 10400; stop anything of yours that already does.
+
+## 6. The microphone program
+
+    bash barge-in/spicap/build.sh
+    adb -s 10.0.0.9:5555 shell mkdir -p /data/local/tmp/echo-mic
+    adb -s 10.0.0.9:5555 push barge-in/spicap/spicap /data/local/tmp/echo-mic/spicap
+    adb -s 10.0.0.9:5555 push barge-in/spicap/spicap /data/local/tmp/echo-mic/spicap2
+    adb -s 10.0.0.9:5555 shell chmod 755 /data/local/tmp/echo-mic/spicap /data/local/tmp/echo-mic/spicap2
+
+The two names are the same program. Then start the services with the `systemctl` command that `install` printed, or:
+
+    python3 setup/echo_setup.py install --start
+
+`echo-adb` now also sets the Echo's firewall rules, so that only this computer can use its adb port.
+
+## 7. WallPanel on the Echo
+
+| Setting | Value |
+|---|---|
+| Dashboard URL | `http://10.0.0.5:8123/local/dashboard.html` |
+| Start on boot, prevent sleep, full screen | on |
+| Ignore SSL errors | on (the certificate was made by your own computer) |
+| Camera | off |
+| MQTT | on, version 5 |
+| MQTT broker, port | `10.0.0.5`, `1884` |
+| MQTT base topic | `wallpanel/mywallpanel/` |
+| MQTT client id, discovery name | `echoshow5` |
+| MQTT user name | `echoshow` |
+| MQTT password | the text in `~/.config/echo-assistant/mqtt-echo.pass` |
+
+Make WallPanel the home app when Android asks.
+
+## 8. Check
+
+    python3 setup/echo_setup.py doctor
+
+Then say "Hey Jarvis, what time is it?"
+
+## Optional parts
+
+**Spotify.** Make an app at <https://developer.spotify.com/dashboard> with the redirect address `http://127.0.0.1:8793/callback`. Put
+`SPOTIFY_CLIENT_ID=...` in `~/.config/spotify-host/app.env`, then run `python3 echo-listener/spotify_host.py auth` once.
+
+**Local model.** Any server with an OpenAI-style interface and tool calling on this computer. Set the port and the model's name.
+
+**Claude.** Install Claude Code and sign in. Run `python3 tests/test_leak_real_cli.py` before you rely on it.
+
+**Phone remote.** Needs Tailscale on the computer and the phone. Set `public_origin` and `allowed_users`, run `install --start`, then
+
+    tailscale serve --bg --https=8443 http://127.0.0.1:5190
+    python3 phone-remote/phone_remote.py init
+    set -a; . ~/.config/echo-assistant/echo.env; set +a
+    python3 phone-remote/phone_remote.py pair
+
+and scan the code. It holds the remote's key, so do not share a picture of it.
+
+**Paintings when idle.** `bash echo-ops/fetch-art.sh`
+
+## Change, update, remove
+
+After changing the settings: `python3 setup/echo_setup.py install --start`. It restarts the services and reloads the pages. It also says when Home
+Assistant needs a restart. After changing `lan_ip` or the folders, run the `docker compose` command it prints as well.
+
+After getting a new version of this folder: `venvs`, `models`, `install --start`, and the `docker compose` command.
+
+    python3 setup/echo_setup.py uninstall --dry-run
+    python3 setup/echo_setup.py uninstall
+    docker compose -p echo-assistant down
+
+Your settings, notes, models and Home Assistant's data stay. They are in `~/.config/echo-assistant`, `~/.local/state` and `~/.local/share`.

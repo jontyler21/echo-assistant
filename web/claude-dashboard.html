@@ -1,0 +1,727 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=960,height=480,initial-scale=1,user-scalable=no">
+<title>Claude</title>
+<meta name="description" content="Echo Show Claude Code screen: live sessions, their output, and a prompt box.">
+<style>
+/* Hallmark · custom · shape: app screen · scope: app · signature: the live session output, framed like a terminal on a warm desk · type: system sans + system mono, 16/18/20 · deal: none (custom, device-constrained) */
+/* critique: chips and controls 44px, every label 16px+, no tracked caps, static status dots (no infinite animation), mic drawn not emoji */
+  :root {
+    --font: Roboto, "Segoe UI", system-ui, -apple-system, Arial, sans-serif;
+    --mono: "Roboto Mono", "DejaVu Sans Mono", "Droid Sans Mono", monospace;
+    --bg: #17130F;
+    --surface: rgba(34,28,22,.76);
+    --surface-hover: rgba(48,40,31,.92);
+    --border: rgba(255,235,210,0.10);
+    --border-strong: rgba(255,235,210,0.18);
+    --text: #F5F0E8;
+    --text-secondary: #C9BFB1;
+    --text-dim: #A39888;
+    --accent: #D97757;
+    --accent-ink: #1B120D;
+    --accent-soft: rgba(217,119,87,0.16);
+    --accent-hover: #E5896A;
+    --status-idle: #6CC495;
+    --status-busy: #E2B062;
+    --status-off: #E0766D;
+    --radius: 14px;
+    --veil: rgba(23,19,15,.42);
+    --busy-ring: rgba(226,176,98,.22);
+    --rec-bg: rgba(224,118,109,0.2);
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { overflow-x: clip; }
+  body {
+    font-family: var(--font);
+    width: 960px; height: 480px;
+    overflow: hidden;
+    color: var(--text);
+    background: var(--bg);
+    -webkit-font-smoothing: antialiased;
+  }
+  button:focus-visible, .text-input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .layout {
+    width: 960px; height: 480px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto minmax(0, 1fr) auto;
+    padding: 16px 24px 16px;
+  }
+  .header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; }
+  .header-left { display: flex; align-items: center; gap: 16px; min-width: 0; }
+  .claude-logo { display: flex; align-items: center; gap: 12px; }
+  .claude-mark { width: 28px; height: 28px; flex-shrink: 0; }
+  .claude-wordmark { font-size: 20px; font-weight: 500; color: var(--text); }
+  .header-divider { width: 1px; height: 22px; background: var(--border-strong); }
+  .header-status { font-size: 16px; color: var(--text-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .btn-home {
+    display: inline-flex; align-items: center; gap: 8px;
+    min-height: 44px; padding: 0 20px 0 12px;
+    background: var(--surface); border: 1px solid var(--border-strong); border-radius: 22px;
+    color: var(--text); font: 500 16px var(--font); cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .btn-home svg { width: 20px; height: 20px; }
+  .btn-home:active { background: var(--surface-hover); }
+
+  .sessions-panel { margin-bottom: 16px; overflow: hidden; }
+  .panel-title { display: none; }
+  .session-list { display: flex; gap: 12px; overflow-x: auto; scrollbar-width: none; }
+  .session-list::-webkit-scrollbar { display: none; }
+  .session-item {
+    display: flex; align-items: center; gap: 12px;
+    min-height: 44px; padding: 0 20px 0 16px;
+    flex-shrink: 0;
+    background: var(--surface); border: 1px solid var(--border); border-radius: 22px;
+    -webkit-tap-highlight-color: transparent;
+  }
+  /* static: a blinking dot keeps the compositor ticking every vsync (echo-slim A/B, 7-20 % of a core) */
+  .session-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+  .session-dot.idle { background: var(--status-idle); }
+  .session-dot.busy { background: var(--status-busy); box-shadow: 0 0 0 3px var(--busy-ring); }
+  .session-name { font-size: 16px; font-weight: 500; font-family: var(--mono); color: var(--text); }
+  .session-meta { display: none; }
+  .no-sessions { padding: 12px 4px; color: var(--text-dim); font-size: 16px; }
+
+  .main-area { display: flex; flex-direction: column; overflow: hidden; min-height: 0; }
+  .output-panel {
+    flex: 1; min-height: 0;
+    background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+    display: flex; flex-direction: column; overflow: hidden;
+  }
+  .output-header { display: flex; align-items: baseline; justify-content: space-between; padding: 12px 20px 12px; border-bottom: 1px solid var(--border); }
+  .output-label { font-size: 16px; font-weight: 500; color: var(--text-secondary); }
+  .output-session { font-size: 16px; font-family: var(--mono); color: var(--accent-hover); }
+  .output-body {
+    flex: 1; overflow-y: auto; padding: 12px 20px; scrollbar-width: none; position: relative;
+    font-family: var(--mono); font-size: 16px; line-height: 1.5; color: var(--text-secondary);
+    white-space: pre-wrap; word-break: break-word;
+  }
+  .output-body::-webkit-scrollbar { display: none; }
+  .output-placeholder {
+    position: absolute; left: 0; top: 0; right: 0; bottom: 0;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 16px; color: var(--text-dim); font-size: 18px; font-family: var(--font); white-space: normal; text-align: center;
+  }
+  .placeholder-icon { width: 56px; height: 56px; opacity: .55; }
+
+  .input-bar { display: flex; align-items: center; gap: 12px; margin-top: 16px; }
+  .mic-btn {
+    width: 48px; height: 48px; border-radius: 50%;
+    border: 1.5px solid var(--accent); background: transparent; color: var(--accent);
+    cursor: pointer; display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .mic-btn svg { width: 22px; height: 22px; }
+  .mic-btn:active { background: var(--accent-soft); }
+  .mic-btn.recording { background: var(--rec-bg); border-color: var(--status-off); color: var(--status-off); }
+  .text-input {
+    flex: 1; min-width: 0; height: 48px;
+    background: var(--surface); border: 1px solid var(--border-strong); border-radius: 24px;
+    padding: 0 20px; color: var(--text); font: 18px var(--font); outline: none;
+  }
+  .text-input::placeholder { color: var(--text-dim); }
+  .text-input:focus { border-color: var(--accent); background: var(--surface-hover); }
+  .send-btn {
+    height: 48px; padding: 0 24px; flex-shrink: 0;
+    background: var(--accent); border: none; border-radius: 24px;
+    color: var(--accent-ink); font: 600 16px var(--font); cursor: pointer;
+  }
+  .send-btn:active { background: var(--accent-hover); }
+  .send-btn:disabled { background: var(--surface); color: var(--text-dim); cursor: default; }
+  .voice-status { font-size: 16px; color: var(--text-dim); text-align: center; white-space: nowrap; }
+  .voice-status:empty { display: none; }
+  .listen-indicator { display: flex; align-items: center; gap: 8px; }
+  .listen-dot { display: none; }   /* the in-page always-listening mic is retired; the host listener drives the overlay */
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+
+<div class="layout">
+  <!-- Header -->
+  <div class="header">
+    <div class="header-left">
+      <div class="claude-logo">
+        <!-- a plain speech symbol -->
+        <svg class="claude-mark" aria-hidden="true" viewBox="0 0 28 28" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <circle cx="14" cy="14" r="12" fill="#D97757"/>
+          <path d="M9 11.5h10M9 16.5h6.5" stroke="#fff" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+        <span class="claude-wordmark">Claude Code</span>
+      </div>
+      <div class="header-divider"></div>
+      <span class="header-status" id="header-status">Connecting</span>
+    </div>
+    <button class="btn-home" id="btn-home" onclick="goHome()"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>Home</button>
+  </div>
+
+  <!-- Sessions sidebar -->
+  <div class="sessions-panel">
+    <div class="panel-title">Sessions</div>
+    <div class="session-list" id="session-list">
+      <div class="no-sessions" id="no-sessions">Loading...</div>
+    </div>
+  </div>
+
+  <!-- Output area -->
+  <div class="main-area">
+    <div class="output-panel">
+      <div class="output-header">
+        <span class="output-label">Answer</span>
+        <span class="output-session" id="output-session"></span>
+      </div>
+      <div class="output-body" id="output-body">
+        <div class="output-placeholder" id="output-placeholder">
+          <svg class="placeholder-icon" aria-hidden="true" viewBox="0 0 28 28" fill="none">
+            <circle cx="14" cy="14" r="12" fill="#D97757" opacity="0.4"/>
+          <path d="M9 11.5h10M9 16.5h6.5" stroke="#fff" stroke-width="2" stroke-linecap="round" opacity="0.4"/>
+          </svg>
+          Type or say a question below.<br>Claude can chat here, but cannot open files, notes or sessions.
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Voice / text input bar -->
+  <div class="input-bar">
+    <button class="mic-btn" id="mic-btn" onclick="toggleMic()" aria-label="Speak a command"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7"/></svg></button>
+    <input class="text-input" id="text-input" type="text"
+           placeholder="Ask Claude anything"
+           onkeydown="if(event.key==='Enter')sendCommand()">
+    <span class="listen-indicator" id="listen-indicator"><span class="listen-dot off" id="listen-dot"></span><span class="voice-status" id="voice-status"></span></span>
+    <button class="send-btn" id="send-btn" onclick="sendCommand()">Send</button>
+  </div>
+</div>
+
+<script>
+(function() {
+  'use strict';
+
+  // Port 5100 is firewalled from the LAN; nginx-proxy on 8443 forwards /bridge/ to it.
+  var BRIDGE_URL = 'https://' + (location.hostname || '192.0.2.20') + ':8443/bridge';
+  var HOME_URL = '//' + (location.hostname || '192.0.2.20') + ':8123/local/dashboard.html';
+
+  var sessions = [];
+  var isRecording = false;
+  var mediaRecorder = null;
+  var audioChunks = [];
+  var refreshTimer = null;
+
+  var $sessionList = document.getElementById('session-list');
+  var $noSessions = document.getElementById('no-sessions');
+  var $outputBody = document.getElementById('output-body');
+  var $outputPlaceholder = document.getElementById('output-placeholder');
+  var $outputSession = document.getElementById('output-session');
+  var $headerStatus = document.getElementById('header-status');
+  var $micBtn = document.getElementById('mic-btn');
+  var $textInput = document.getElementById('text-input');
+  var $sendBtn = document.getElementById('send-btn');
+  var $voiceStatus = document.getElementById('voice-status');
+  var $listenDot = document.getElementById('listen-dot');
+
+  // ── Always-listening VAD state ──
+  var alStream = null;        // persistent mic MediaStream
+  var alAudioCtx = null;      // persistent AudioContext
+  var alAnalyser = null;      // AnalyserNode for VAD
+  var alRecorder = null;      // MediaRecorder for speech capture
+  var alChunks = [];
+  var alState = 'off';        // off | listening | recording | processing | cooldown
+  var alSilenceStart = 0;
+  var alRecordStart = 0;
+
+  var VAD_THRESHOLD = 0.015;
+  var SILENCE_MS = 1500;
+  var MAX_RECORD_MS = 10000;
+  var COOLDOWN_MS = 2000;
+
+  function goHome() {
+    window.location.href = HOME_URL;
+  }
+  window.goHome = goHome;
+
+  // ── Sessions ──
+  function fetchSessions() {
+    var xhr = new XMLHttpRequest();
+    xhr.open('GET', BRIDGE_URL + '/api/sessions', true);
+    xhr.timeout = 8000;
+    xhr.onload = function() {
+      if (xhr.status === 200) {
+        try {
+          sessions = JSON.parse(xhr.responseText);
+          renderSessions();
+          var busy = sessions.filter(function(s) { return s.status === 'busy'; }).length;
+          var idle = sessions.length - busy;
+          $headerStatus.textContent = sessions.length + (sessions.length === 1 ? ' session, ' : ' sessions, ') + busy + ' busy';
+        } catch(e) {
+          $headerStatus.textContent = 'parse error';
+        }
+      } else {
+        $headerStatus.textContent = 'bridge error ' + xhr.status;
+      }
+    };
+    xhr.ontimeout = function() {
+      $headerStatus.textContent = 'Bridge offline';
+    };
+    xhr.onerror = function() {
+      $headerStatus.textContent = 'Bridge offline';
+      $noSessions.textContent = 'The bridge is not reachable. Retrying every 5 seconds.';
+      $noSessions.style.display = 'block';
+    };
+    xhr.send();
+  }
+
+  function renderSessions() {
+    if (sessions.length === 0) {
+      $noSessions.textContent = 'No active sessions';
+      $noSessions.style.display = 'block';
+      return;
+    }
+    $noSessions.style.display = 'none';
+
+    var html = '';
+    for (var i = 0; i < sessions.length; i++) {
+      var s = sessions[i];
+      var status = s.status || 'idle';
+      var uptime = formatUptime(s.startedAt);
+      html += '<div class="session-item">'
+        + '<span class="session-dot ' + status + '"></span>'
+        + '<span class="session-name">' + escapeHtml(s.name) + '</span>'
+        + '<span class="session-meta">' + uptime + '</span>'
+        + '</div>';
+    }
+    $sessionList.innerHTML = html;
+  }
+
+  function formatUptime(startedAt) {
+    if (!startedAt) return '';
+    var diff = Math.floor((Date.now() - startedAt) / 1000);
+    if (diff < 60) return diff + 's';
+    if (diff < 3600) return Math.floor(diff / 60) + 'm';
+    if (diff < 86400) return Math.floor(diff / 3600) + 'h';
+    return Math.floor(diff / 86400) + 'd';
+  }
+
+  // ── Commands ──
+  function sendCommand() {
+    var text = $textInput.value.trim();
+    if (!text) return;
+
+    $textInput.value = '';
+    $sendBtn.disabled = true;
+    $outputPlaceholder.style.display = 'none';
+    $outputSession.textContent = '';
+    $outputBody.textContent = '\u276f ' + text + '\n\nThinking…';
+
+    var xhr = new XMLHttpRequest();
+    xhr.open('POST', BRIDGE_URL + '/api/command', true);
+    xhr.setRequestHeader('Content-Type', 'application/json');
+    xhr.timeout = 120000;
+    xhr.onload = function() {
+      $sendBtn.disabled = false;
+      if (xhr.status === 200) {
+        try {
+          var data = JSON.parse(xhr.responseText);
+          $outputBody.textContent = '\u276f ' + text + '\n\n' + (data.result || 'No response');
+          $outputBody.scrollTop = $outputBody.scrollHeight;
+          speak(data.result || '');
+          // If speak won't play (text too short), enter cooldown now
+          if (alState === 'processing' && (!data.result || data.result.length < 5)) {
+            vadEnterCooldownDelayed();
+          }
+        } catch(e) {
+          $outputBody.textContent = '\u276f ' + text + '\n\nParse error';
+          if (alState === 'processing') vadEnterCooldownDelayed();
+        }
+      } else {
+        $outputBody.textContent = '\u276f ' + text + '\n\nClaude could not answer that. Try again.';
+        if (alState === 'processing') vadEnterCooldownDelayed();
+      }
+    };
+    xhr.onerror = function() {
+      $sendBtn.disabled = false;
+      $outputBody.textContent = '\u276f ' + text + '\n\nBridge error';
+      if (alState === 'processing') vadEnterCooldownDelayed();
+    };
+    xhr.send(JSON.stringify({ prompt: text }));
+  }
+  window.sendCommand = sendCommand;
+
+  // ── Voice ──
+  function toggleMic() {
+    // If always-listening is active, use it as manual trigger/stop
+    if (alState !== 'off') {
+      if (alState === 'listening') startVADRecording();
+      else if (alState === 'recording') stopVADRecording();
+      return;
+    }
+    // Fallback: original manual recording (if always-listening failed)
+    if (isRecording) {
+      stopRecording();
+    } else {
+      startRecording();
+    }
+  }
+  window.toggleMic = toggleMic;
+
+  function startRecording() {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      $voiceStatus.textContent = 'No mic';
+      return;
+    }
+
+    navigator.mediaDevices.getUserMedia({ audio: { sampleRate: 16000, channelCount: 1 } })
+      .then(function(stream) {
+        isRecording = true;
+        audioChunks = [];
+        $micBtn.classList.add('recording');
+        $voiceStatus.textContent = 'Listening...';
+
+        mediaRecorder = new MediaRecorder(stream, { mimeType: 'audio/webm;codecs=opus' });
+        mediaRecorder.ondataavailable = function(e) {
+          if (e.data.size > 0) audioChunks.push(e.data);
+        };
+        mediaRecorder.onstop = function() {
+          stream.getTracks().forEach(function(t) { t.stop(); });
+          processAudio();
+        };
+        mediaRecorder.start();
+
+        setTimeout(function() {
+          if (isRecording) stopRecording();
+        }, 10000);
+      })
+      .catch(function(err) {
+        $voiceStatus.textContent = 'Mic denied';
+        console.error('Mic error:', err);
+      });
+  }
+
+  function stopRecording() {
+    isRecording = false;
+    $micBtn.classList.remove('recording');
+    $voiceStatus.textContent = 'Processing...';
+    if (mediaRecorder && mediaRecorder.state !== 'inactive') {
+      mediaRecorder.stop();
+    }
+  }
+
+  function processAudio() {
+    if (audioChunks.length === 0) {
+      $voiceStatus.textContent = 'No audio';
+      return;
+    }
+
+    var blob = new Blob(audioChunks, { type: 'audio/webm' });
+    var reader = new FileReader();
+    reader.onload = function() {
+      var audioCtx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 16000 });
+      audioCtx.decodeAudioData(reader.result, function(buffer) {
+        var wavData = audioBufferToWav(buffer);
+        sendToSTT(wavData);
+        audioCtx.close();
+      }, function(err) {
+        console.warn('Decode failed, sending webm:', err);
+        blobToArrayBuffer(blob, function(ab) { sendToSTT(ab); });
+      });
+    };
+    reader.readAsArrayBuffer(blob);
+  }
+
+  function sendToSTT(audioData) {
+    var xhr = new XMLHttpRequest();
+    xhr.open('POST', BRIDGE_URL + '/api/stt', true);
+    xhr.timeout = 30000;
+    xhr.onload = function() {
+      if (xhr.status === 200) {
+        try {
+          var data = JSON.parse(xhr.responseText);
+          var text = (data.text || '').trim();
+          if (text) {
+            $voiceStatus.textContent = '';
+            $textInput.value = text;
+
+            var lower = text.toLowerCase();
+            if (lower === 'go home' || lower === 'home' || lower === 'go back' || lower === 'back') {
+              goHome();
+              return;
+            }
+
+            sendCommand();
+          } else {
+            $voiceStatus.textContent = 'No speech';
+          }
+        } catch(e) {
+          $voiceStatus.textContent = 'STT error';
+        }
+      } else {
+        $voiceStatus.textContent = 'STT ' + xhr.status;
+      }
+    };
+    xhr.onerror = function() {
+      $voiceStatus.textContent = 'STT offline';
+    };
+    xhr.send(new Uint8Array(audioData));
+  }
+
+  function speak(text) {
+    if (!text || text.length < 5) return;
+    var ttsText = text.length > 500 ? text.substring(0, 497) + '...' : text;
+
+    var xhr = new XMLHttpRequest();
+    xhr.open('POST', BRIDGE_URL + '/api/tts', true);
+    xhr.setRequestHeader('Content-Type', 'application/json');
+    xhr.responseType = 'arraybuffer';
+    xhr.timeout = 15000;
+    xhr.onload = function() {
+      if (xhr.status === 200 && xhr.response.byteLength > 100) {
+        var blob = new Blob([xhr.response], { type: 'audio/wav' });
+        var url = URL.createObjectURL(blob);
+        var audio = new Audio(url);
+        audio.onended = function() {
+          URL.revokeObjectURL(url);
+          if (alState === 'processing') vadEnterCooldownDelayed();
+        };
+        audio.play().catch(function() {
+          if (alState === 'processing') vadEnterCooldownDelayed();
+        });
+      }
+    };
+    xhr.send(JSON.stringify({ text: ttsText }));
+  }
+
+  // ── WAV encoder ──
+  function audioBufferToWav(buffer) {
+    var numChannels = 1;
+    var sampleRate = buffer.sampleRate;
+    var samples = buffer.getChannelData(0);
+    var length = samples.length;
+    var bytesPerSample = 2;
+    var blockAlign = numChannels * bytesPerSample;
+    var byteRate = sampleRate * blockAlign;
+    var dataSize = length * bytesPerSample;
+
+    var buf = new ArrayBuffer(44 + dataSize);
+    var view = new DataView(buf);
+
+    writeString(view, 0, 'RIFF');
+    view.setUint32(4, 36 + dataSize, true);
+    writeString(view, 8, 'WAVE');
+    writeString(view, 12, 'fmt ');
+    view.setUint32(16, 16, true);
+    view.setUint16(20, 1, true);
+    view.setUint16(22, numChannels, true);
+    view.setUint32(24, sampleRate, true);
+    view.setUint32(28, byteRate, true);
+    view.setUint16(32, blockAlign, true);
+    view.setUint16(34, bytesPerSample * 8, true);
+    writeString(view, 36, 'data');
+    view.setUint32(40, dataSize, true);
+
+    var offset = 44;
+    for (var i = 0; i < length; i++) {
+      var s = Math.max(-1, Math.min(1, samples[i]));
+      view.setInt16(offset, s < 0 ? s * 0x8000 : s * 0x7FFF, true);
+      offset += 2;
+    }
+    return buf;
+  }
+
+  function writeString(view, offset, string) {
+    for (var i = 0; i < string.length; i++) {
+      view.setUint8(offset + i, string.charCodeAt(i));
+    }
+  }
+
+  function blobToArrayBuffer(blob, cb) {
+    var r = new FileReader();
+    r.onload = function() { cb(r.result); };
+    r.readAsArrayBuffer(blob);
+  }
+
+  function escapeHtml(s) {
+    var d = document.createElement('div');
+    d.textContent = s;
+    return d.innerHTML;
+  }
+
+  function escapeAttr(s) {
+    return s.replace(/'/g, "\\'").replace(/"/g, '&quot;');
+  }
+
+  // ── Always-listening VAD ──
+  function setALState(state) {
+    alState = state;
+    if ($listenDot) $listenDot.className = 'listen-dot ' + state;
+    var labels = { off: 'Mic off', listening: 'Listening', recording: 'Hearing...', processing: 'Processing', cooldown: '' };
+    if ($voiceStatus) $voiceStatus.textContent = labels[state] || '';
+  }
+
+  function initAlwaysListening() {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return;
+    navigator.mediaDevices.getUserMedia({ audio: { sampleRate: 16000, channelCount: 1 } })
+      .then(function(stream) {
+        alStream = stream;
+        alAudioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        var source = alAudioCtx.createMediaStreamSource(stream);
+        alAnalyser = alAudioCtx.createAnalyser();
+        alAnalyser.fftSize = 2048;
+        source.connect(alAnalyser);
+        setALState('listening');
+        setInterval(monitorVAD, 50);
+        // Resume AudioContext on first user gesture if suspended
+        document.addEventListener('touchstart', function resumeCtx() {
+          if (alAudioCtx && alAudioCtx.state === 'suspended') alAudioCtx.resume();
+          document.removeEventListener('touchstart', resumeCtx);
+        }, { once: true });
+      })
+      .catch(function(err) {
+        console.error('Always-listen init failed:', err);
+        setALState('off');
+      });
+  }
+
+  function monitorVAD() {
+    if (!alAnalyser || (alState !== 'listening' && alState !== 'recording')) return;
+    // Check AudioContext state
+    if (alAudioCtx && alAudioCtx.state === 'suspended') { alAudioCtx.resume(); return; }
+
+    var data = new Float32Array(alAnalyser.fftSize);
+    alAnalyser.getFloatTimeDomainData(data);
+    var sum = 0;
+    for (var i = 0; i < data.length; i++) sum += data[i] * data[i];
+    var rms = Math.sqrt(sum / data.length);
+
+    if (alState === 'listening') {
+      if (rms > VAD_THRESHOLD) startVADRecording();
+    } else if (alState === 'recording') {
+      var now = Date.now();
+      if (now - alRecordStart > MAX_RECORD_MS) { stopVADRecording(); return; }
+      if (rms < VAD_THRESHOLD) {
+        if (alSilenceStart === 0) alSilenceStart = now;
+        else if (now - alSilenceStart > SILENCE_MS) stopVADRecording();
+      } else {
+        alSilenceStart = 0;
+      }
+    }
+  }
+
+  function startVADRecording() {
+    setALState('recording');
+    alRecordStart = Date.now();
+    alSilenceStart = 0;
+    alChunks = [];
+    try {
+      alRecorder = new MediaRecorder(alStream, { mimeType: 'audio/webm;codecs=opus' });
+    } catch(e) {
+      alRecorder = new MediaRecorder(alStream);
+    }
+    alRecorder.ondataavailable = function(e) {
+      if (e.data.size > 0) alChunks.push(e.data);
+    };
+    alRecorder.onstop = function() { processVADAudio(); };
+    alRecorder.start();
+  }
+
+  function stopVADRecording() {
+    setALState('processing');
+    if (alRecorder && alRecorder.state !== 'inactive') {
+      alRecorder.stop();
+    } else {
+      enterVADCooldown();
+    }
+  }
+
+  function processVADAudio() {
+    if (alChunks.length === 0) { enterVADCooldown(); return; }
+    var blob = new Blob(alChunks, { type: 'audio/webm' });
+    var reader = new FileReader();
+    reader.onload = function() {
+      var ctx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 16000 });
+      ctx.decodeAudioData(reader.result, function(buffer) {
+        var wav = audioBufferToWav(buffer);
+        sendVADToSTT(wav);
+        ctx.close();
+      }, function() {
+        blobToArrayBuffer(blob, function(ab) { sendVADToSTT(ab); });
+      });
+    };
+    reader.readAsArrayBuffer(blob);
+  }
+
+  function sendVADToSTT(audioData) {
+    var xhr = new XMLHttpRequest();
+    xhr.open('POST', BRIDGE_URL + '/api/stt', true);
+    xhr.timeout = 30000;
+    xhr.onload = function() {
+      if (xhr.status === 200) {
+        try {
+          var d = JSON.parse(xhr.responseText);
+          var text = (d.text || '').trim();
+          if (text) { handleVADText(text); return; }
+        } catch(e) {}
+      }
+      enterVADCooldown();
+    };
+    xhr.onerror = function() { enterVADCooldown(); };
+    xhr.send(new Uint8Array(audioData));
+  }
+
+  function handleVADText(text) {
+    var lower = text.toLowerCase();
+    // Strip Claude prefix
+    var prefixes = ['hey claude ', 'claude ', 'ask claude ', 'tell claude '];
+    for (var i = 0; i < prefixes.length; i++) {
+      if (lower.startsWith(prefixes[i])) {
+        text = text.substring(prefixes[i].length).trim();
+        lower = text.toLowerCase();
+        break;
+      }
+    }
+    if (!text) { enterVADCooldown(); return; }
+
+    // Navigation commands
+    if (lower === 'go home' || lower === 'home' || lower === 'go back' || lower === 'back') {
+      goHome();
+      return;
+    }
+
+    // Auto-send command (stays in 'processing' until response + TTS finish)
+    $textInput.value = text;
+    sendCommand();
+    // Safety timeout: enter cooldown if still processing after 60s
+    setTimeout(function() {
+      if (alState === 'processing') enterVADCooldown();
+    }, 60000);
+  }
+
+  function enterVADCooldown() {
+    if (alState === 'cooldown' || alState === 'listening') return;
+    setALState('cooldown');
+    setTimeout(function() {
+      if (alState === 'cooldown') setALState('listening');
+    }, COOLDOWN_MS);
+  }
+
+  // Called from sendCommand/speak after response/TTS to allow cooldown after audio
+  function vadEnterCooldownDelayed() {
+    if (alState !== 'processing') return;
+    enterVADCooldown();
+  }
+
+  // ── Init ──
+  $headerStatus.textContent = 'Loading sessions';
+  fetchSessions();
+  refreshTimer = setInterval(fetchSessions, 5000);
+  // Don't auto-focus on Echo Show — it pops the keyboard
+  if (window.innerWidth > 960) $textInput.focus();
+  // The in-page always-listening mic (getUserMedia + a 50 ms analyser loop) is retired: the host
+  // listener hears the room and drives the voice overlay. The mic button still records on a tap.
+
+})();
+</script>
+<script src="voice-overlay.js?v=11"></script>
+</body>
+</html>

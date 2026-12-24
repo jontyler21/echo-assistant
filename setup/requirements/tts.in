@@ -1,0 +1,4 @@
+kokoro-onnx==0.6.1
+numpy==2.5.5
+onnxruntime==1.32.0
+wyoming==1.11.0

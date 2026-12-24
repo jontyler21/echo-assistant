@@ -1,0 +1,16 @@
+[Unit]
+Description=Echo assistant: phone remote (127.0.0.1:5190, reached through tailscale serve only)
+After=echo-bridge.service
+
+[Service]
+EnvironmentFile=@CONF@/echo.env
+Environment=PYTHONUNBUFFERED=1
+ExecStart=@DATA@/venvs/main/bin/python -I @ROOT@/phone-remote/phone_remote.py serve
+MemoryMax=512M
+NoNewPrivileges=yes
+UMask=0077
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=default.target

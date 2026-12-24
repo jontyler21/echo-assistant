@@ -1,0 +1,1298 @@
+{
+ "Play Marla Quill's podcast on Spotify.": [
+  [
+   "marla quill",
+   "show",
+   {
+    "shows": {
+     "items": [
+      {
+       "name": "The Marla Quill Show",
+       "uri": "spotify:show:made-up-0001",
+       "type": "show",
+       "total_episodes": 474
+      },
+      {
+       "name": "Quiet Evenings",
+       "uri": "spotify:show:made-up-0002",
+       "type": "show",
+       "total_episodes": 380
+      },
+      {
+       "name": "The Long Table",
+       "uri": "spotify:show:made-up-0003",
+       "type": "show",
+       "total_episodes": 2046
+      }
+     ]
+    }
+   }
+  ]
+ ],
+ "Play Marla Quill.": [
+  [
+   "marla quill",
+   "artist,track,album,playlist,show",
+   {
+    "tracks": {
+     "items": [
+      {
+       "name": "Marla Quill",
+       "uri": "spotify:track:made-up-0004",
+       "type": "track",
+       "artists": [
+        {
+         "name": "Dusty Pete"
+        }
+       ],
+       "album": {
+        "name": "Porch Songs"
+       }
+      },
+      {
+       "name": "Marla Quill (Skit)",
+       "uri": "spotify:track:made-up-0005",
+       "type": "track",
+       "artists": [
+        {
+         "name": "The Skitters"
+        }
+       ],
+       "album": {
+        "name": "Late Laughs"
+       }
+      }
+     ]
+    },
+    "artists": {
+     "items": [
+      {
+       "name": "Marlon Quilt",
+       "uri": "spotify:artist:made-up-0006",
+       "type": "artist"
+      },
+      {
+       "name": "Maria Quin",
+       "uri": "spotify:artist:made-up-0007",
+       "type": "artist"
+      }
+     ]
+    },
+    "albums": {
+     "items": [
+      {
+       "name": "Marla Quill",
+       "uri": "spotify:album:made-up-0008",
+       "type": "album",
+       "album_type": "single",
+       "artists": [
+        {
+         "name": "Dusty Pete"
+        }
+       ]
+      }
+     ]
+    },
+    "shows": {
+     "items": [
+      {
+       "name": "The Marla Quill Show",
+       "uri": "spotify:show:made-up-0009",
+       "type": "show",
+       "total_episodes": 474
+      },
+      {
+       "name": "Quiet Evenings",
+       "uri": "spotify:show:made-up-0010",
+       "type": "show",
+       "total_episodes": 380
+      },
+      {
+       "name": "The Long Table",
+       "uri": "spotify:show:made-up-0011",
+       "type": "show",
+       "total_episodes": 2046
+      }
+     ]
+    },
+    "playlists": {
+     "items": [
+      {
+       "name": "Marla Quill picks",
+       "uri": "spotify:playlist:made-up-0012",
+       "type": "playlist"
+      },
+      {
+       "name": "Evening talk",
+       "uri": "spotify:playlist:made-up-0013",
+       "type": "playlist"
+      }
+     ]
+    }
+   }
+  ]
+ ],
+ "Play cop her lan terns.": [
+  [
+   "cop her lan terns",
+   "artist,track,album,playlist,show",
+   {
+    "tracks": {
+     "items": [
+      {
+       "name": "Stairs of Rain",
+       "uri": "spotify:track:made-up-0014",
+       "type": "track",
+       "artists": [
+        {
+         "name": "Copper Lanterns"
+        }
+       ],
+       "album": {
+        "name": "Fourth Light"
+       }
+      },
+      {
+       "name": "Long Way Down",
+       "uri": "spotify:track:made-up-0015",
+       "type": "track",
+       "artists": [
+        {
+         "name": "Copper Lanterns"
+        }
+       ],
+       "album": {
+        "name": "Second Light"
+       }
+      }
+     ]
+    },
+    "artists": {
+     "items": [
+      {
+       "name": "Copper Lanterns",
+       "uri": "spotify:artist:made-up-0016",
+       "type": "artist"
+      },
+      {
+       "name": "Lantern Row",
+       "uri": "spotify:artist:made-up-0017",
+       "type": "artist"
+      }
+     ]
+    },
+    "albums": {
+     "items": [
+      {
+       "name": "Fourth Light",
+       "uri": "spotify:album:made-up-0018",
+       "type": "album",
+       "album_type": "album",
+       "artists": [
+        {
+         "name": "Copper Lanterns"
+        }
+       ]
+      }
+     ]
+    },
+    "shows": {
+     "items": [
+      {
+       "name": "Lantern Stories",
+       "uri": "spotify:show:made-up-0019",
+       "type": "show",
+       "total_episodes": 40
+      }
+     ]
+    },
+    "playlists": {
+     "items": [
+      {
+       "name": "This Is Copper Lanterns",
+       "uri": "spotify:playlist:made-up-0020",
+       "type": "playlist"
+      }
+     ]
+    }
+   }
+  ]
+ ],
+ "Play Blue Harbor by the Tin Foxes.": [
+  [
+   "track:blue harbor artist:the tin foxes",
+   "track",
+   {
+    "tracks": {
+     "items": [
+      {
+       "name": "Blue Harbor - Remastered 2015",
+       "uri": "spotify:track:made-up-0021",
+       "type": "track",
+       "artists": [
+        {
+         "name": "The Tin Foxes"
+        }
+       ],
+       "album": {
+        "name": "Blue Harbor"
+       }
+      },
+      {
+       "name": "Blue Harbor - Live",
+       "uri": "spotify:track:made-up-0022",
+       "type": "track",
+       "artists": [
+        {
+         "name": "The Tin Foxes"
+        }
+       ],
+       "album": {
+        "name": "On the Roof"
+       }
+      }
+     ]
+    }
+   }
+  ],
+  [
+   "blue harbor the tin foxes",
+   "track,album,artist,show",
+   {
+    "tracks": {
+     "items": [
+      {
+       "name": "Blue Harbor - Remastered 2015",
+       "uri": "spotify:track:made-up-0023",
+       "type": "track",
+       "artists": [
+        {
+         "name": "The Tin Foxes"
+        }
+       ],
+       "album": {
+        "name": "Blue Harbor"
+       }
+      },
+      {
+       "name": "Blue Harbor",
+       "uri": "spotify:track:made-up-0024",
+       "type": "track",
+       "artists": [
+        {
+         "name": "Brass Choir"
+        }
+       ],
+       "album": {
+        "name": "Tributes"
+       }
+      }
+     ]
+    },
+    "artists": {
+     "items": [
+      {
+       "name": "The Tin Foxes",
+       "uri": "spotify:artist:made-up-0025",
+       "type": "artist"
+      },
+      {
+       "name": "The Tin Boxes",
+       "uri": "spotify:artist:made-up-0026",
+       "type": "artist"
+      }
+     ]
+    },
+    "albums": {
+     "items": [
+      {
+       "name": "Blue Harbor",
+       "uri": "spotify:album:made-up-0027",
+       "type": "album",
+       "album_type": "single",
+       "artists": [
+        {
+         "name": "The Tin Foxes"
+        }
+       ]
+      },
+      {
+       "name": "Mill Lane",
+       "uri": "spotify:album:made-up-0028",
+       "type": "album",
+       "album_type": "album",
+       "artists": [
+        {
+         "name": "The Tin Foxes"
+        }
+       ]
+      }
+     ]
+    },
+    "shows": {
+     "items": [
+      {
+       "name": "Tin Foxes Track by Track",
+       "uri": "spotify:show:made-up-0029",
+       "type": "show",
+       "total_episodes": 60
+      }
+     ]
+    }
+   }
+  ]
+ ],
+ "Play Call My Auntie.": [
+  [
+   "call my auntie",
+   "artist,track,album,playlist,show",
+   {
+    "tracks": {
+     "items": [
+      {
+       "name": "Call My Auntie",
+       "uri": "spotify:track:made-up-0030",
+       "type": "track",
+       "artists": [
+        {
+         "name": "Lil Bramble"
+        }
+       ],
+       "album": {
+        "name": "Call My Auntie"
+       }
+      },
+      {
+       "name": "Call Your Auntie",
+       "uri": "spotify:track:made-up-0031",
+       "type": "track",
+       "artists": [
+        {
+         "name": "Sunny Vale"
+        }
+       ],
+       "album": {
+        "name": "Numbers"
+       }
+      }
+     ]
+    },
+    "artists": {
+     "items": [
+      {
+       "name": "Auntie Mo",
+       "uri": "spotify:artist:made-up-0032",
+       "type": "artist"
+      }
+     ]
+    },
+    "albums": {
+     "items": [
+      {
+       "name": "Call My Auntie",
+       "uri": "spotify:album:made-up-0033",
+       "type": "album",
+       "album_type": "single",
+       "artists": [
+        {
+         "name": "Lil Bramble"
+        }
+       ]
+      }
+     ]
+    },
+    "shows": {
+     "items": [
+      {
+       "name": "Call My Auntie",
+       "uri": "spotify:show:made-up-0034",
+       "type": "show",
+       "total_episodes": 512
+      },
+      {
+       "name": "Auntie Talk",
+       "uri": "spotify:show:made-up-0035",
+       "type": "show",
+       "total_episodes": 20
+      }
+     ]
+    },
+    "playlists": {
+     "items": [
+      {
+       "name": "Call my auntie mix",
+       "uri": "spotify:playlist:made-up-0036",
+       "type": "playlist"
+      }
+     ]
+    }
+   }
+  ]
+ ],
+ "Play Hey Oh.": [
+  [
+   "hey oh",
+   "artist,track,album,playlist,show",
+   {
+    "tracks": {
+     "items": [
+      {
+       "name": "Hey Oh!",
+       "uri": "spotify:track:made-up-0037",
+       "type": "track",
+       "artists": [
+        {
+         "name": "Parkcast"
+        }
+       ],
+       "album": {
+        "name": "Two Halves"
+       }
+      },
+      {
+       "name": "Hey Oh! - Radio Mix",
+       "uri": "spotify:track:made-up-0038",
+       "type": "track",
+       "artists": [
+        {
+         "name": "Parkcast"
+        }
+       ],
+       "album": {
+        "name": "Hey Oh!"
+       }
+      },
+      {
+       "name": "Hey Oh",
+       "uri": "spotify:track:made-up-0039",
+       "type": "track",
+       "artists": [
+        {
+         "name": "Slow Marigold"
+        }
+       ],
+       "album": {
+        "name": "Covers One"
+       }
+      },
+      {
+       "name": "Hey Oh",
+       "uri": "spotify:track:made-up-0040",
+       "type": "track",
+       "artists": [
+        {
+         "name": "Kitchen Quartet"
+        }
+       ],
+       "album": {
+        "name": "Strings Attached"
+       }
+      },
+      {
+       "name": "Hey Oh",
+       "uri": "spotify:track:made-up-0041",
+       "type": "track",
+       "artists": [
+        {
+         "name": "The Night Buses"
+        }
+       ],
+       "album": {
+        "name": "Unplugged"
+       }
+      }
+     ]
+    },
+    "artists": {
+     "items": [
+      {
+       "name": "Hey Ohio",
+       "uri": "spotify:artist:made-up-0042",
+       "type": "artist"
+      },
+      {
+       "name": "Oh Hey",
+       "uri": "spotify:artist:made-up-0043",
+       "type": "artist"
+      }
+     ]
+    },
+    "albums": {
+     "items": [
+      {
+       "name": "Hey Oh!",
+       "uri": "spotify:album:made-up-0044",
+       "type": "album",
+       "album_type": "single",
+       "artists": [
+        {
+         "name": "Parkcast"
+        }
+       ]
+      },
+      {
+       "name": "Hey Oh",
+       "uri": "spotify:album:made-up-0045",
+       "type": "album",
+       "album_type": "single",
+       "artists": [
+        {
+         "name": "Slow Marigold"
+        }
+       ]
+      }
+     ]
+    },
+    "shows": {
+     "items": [
+      {
+       "name": "Hey OH",
+       "uri": "spotify:show:made-up-0046",
+       "type": "show",
+       "total_episodes": 164
+      },
+      {
+       "name": "Oh, Hey There",
+       "uri": "spotify:show:made-up-0047",
+       "type": "show",
+       "total_episodes": 30
+      }
+     ]
+    },
+    "playlists": {
+     "items": [
+      {
+       "name": "Hey oh party",
+       "uri": "spotify:playlist:made-up-0048",
+       "type": "playlist"
+      }
+     ]
+    }
+   }
+  ]
+ ],
+ "Play Ned Harlow.": [
+  [
+   "ned harlow",
+   "artist,track,album,playlist,show",
+   {
+    "tracks": {
+     "items": [
+      {
+       "name": "Ned Harlow",
+       "uri": "spotify:track:made-up-0049",
+       "type": "track",
+       "artists": [
+        {
+         "name": "Rhyme Shed"
+        }
+       ],
+       "album": {
+        "name": "Shed One"
+       }
+      },
+      {
+       "name": "Barn Door Bit",
+       "uri": "spotify:track:made-up-0050",
+       "type": "track",
+       "artists": [
+        {
+         "name": "Ned Harlow"
+        }
+       ],
+       "album": {
+        "name": "Live at the Barn"
+       }
+      },
+      {
+       "name": "Goats",
+       "uri": "spotify:track:made-up-0051",
+       "type": "track",
+       "artists": [
+        {
+         "name": "Ned Harlow"
+        }
+       ],
+       "album": {
+        "name": "Live at the Barn"
+       }
+      },
+      {
+       "name": "Tractor Story",
+       "uri": "spotify:track:made-up-0052",
+       "type": "track",
+       "artists": [
+        {
+         "name": "Ned Harlow"
+        }
+       ],
+       "album": {
+        "name": "Live at the Barn"
+       }
+      },
+      {
+       "name": "Encore",
+       "uri": "spotify:track:made-up-0053",
+       "type": "track",
+       "artists": [
+        {
+         "name": "Ned Harlow"
+        }
+       ],
+       "album": {
+        "name": "Live at the Barn"
+       }
+      }
+     ]
+    },
+    "artists": {
+     "items": [
+      {
+       "name": "Ned Harlow",
+       "uri": "spotify:artist:made-up-0054",
+       "type": "artist"
+      },
+      {
+       "name": "Ted Marlow",
+       "uri": "spotify:artist:made-up-0055",
+       "type": "artist"
+      }
+     ]
+    },
+    "albums": {
+     "items": [
+      {
+       "name": "Live at the Barn",
+       "uri": "spotify:album:made-up-0056",
+       "type": "album",
+       "album_type": "album",
+       "artists": [
+        {
+         "name": "Ned Harlow"
+        }
+       ]
+      }
+     ]
+    },
+    "shows": {
+     "items": [
+      {
+       "name": "The Ned Harlow Experience",
+       "uri": "spotify:show:made-up-0057",
+       "type": "show",
+       "total_episodes": 2786
+      },
+      {
+       "name": "Ned Harlow Recap",
+       "uri": "spotify:show:made-up-0058",
+       "type": "show",
+       "total_episodes": 90
+      }
+     ]
+    },
+    "playlists": {
+     "items": [
+      {
+       "name": "Ned Harlow best of",
+       "uri": "spotify:playlist:made-up-0059",
+       "type": "playlist"
+      }
+     ]
+    }
+   }
+  ]
+ ],
+ "Play some jazz.": [
+  [
+   "jazz",
+   "playlist",
+   {
+    "playlists": {
+     "items": [
+      {
+       "name": "Jazz at Dusk",
+       "uri": "spotify:playlist:made-up-0060",
+       "type": "playlist"
+      },
+      {
+       "name": "Coffee Jazz",
+       "uri": "spotify:playlist:made-up-0061",
+       "type": "playlist"
+      },
+      {
+       "name": "Rainy Jazz",
+       "uri": "spotify:playlist:made-up-0062",
+       "type": "playlist"
+      }
+     ]
+    }
+   }
+  ]
+ ],
+ "Play Mill Lane.": [
+  [
+   "mill lane",
+   "artist,track,album,playlist,show",
+   {
+    "tracks": {
+     "items": [
+      {
+       "name": "Come Along - Remastered 2009",
+       "uri": "spotify:track:made-up-0063",
+       "type": "track",
+       "artists": [
+        {
+         "name": "The Tin Foxes"
+        }
+       ],
+       "album": {
+        "name": "Mill Lane (Remastered)"
+       }
+      },
+      {
+       "name": "Mill Lane",
+       "uri": "spotify:track:made-up-0064",
+       "type": "track",
+       "artists": [
+        {
+         "name": "Alley Cats"
+        }
+       ],
+       "album": {
+        "name": "Corners"
+       }
+      }
+     ]
+    },
+    "artists": {
+     "items": [
+      {
+       "name": "Mill Lane Singers",
+       "uri": "spotify:artist:made-up-0065",
+       "type": "artist"
+      },
+      {
+       "name": "The Tin Foxes",
+       "uri": "spotify:artist:made-up-0066",
+       "type": "artist"
+      }
+     ]
+    },
+    "albums": {
+     "items": [
+      {
+       "name": "Mill Lane (Remastered)",
+       "uri": "spotify:album:made-up-0067",
+       "type": "album",
+       "album_type": "album",
+       "artists": [
+        {
+         "name": "The Tin Foxes"
+        }
+       ]
+      },
+      {
+       "name": "Mill Lane Revisited",
+       "uri": "spotify:album:made-up-0068",
+       "type": "album",
+       "album_type": "album",
+       "artists": [
+        {
+         "name": "Brass Choir"
+        }
+       ]
+      }
+     ]
+    },
+    "shows": {
+     "items": [
+      {
+       "name": "Mill Lane Stories",
+       "uri": "spotify:show:made-up-0069",
+       "type": "show",
+       "total_episodes": 12
+      }
+     ]
+    },
+    "playlists": {
+     "items": [
+      {
+       "name": "Mill Lane complete",
+       "uri": "spotify:playlist:made-up-0070",
+       "type": "playlist"
+      }
+     ]
+    }
+   }
+  ]
+ ],
+ "Play Motel Arizona by the Falcons.": [
+  [
+   "track:motel arizona artist:the falcons",
+   "track",
+   {
+    "tracks": {
+     "items": [
+      {
+       "name": "Motel Arizona - 2013 Remaster",
+       "uri": "spotify:track:made-up-0071",
+       "type": "track",
+       "artists": [
+        {
+         "name": "Falcons"
+        }
+       ],
+       "album": {
+        "name": "Motel Arizona (2013 Remaster)"
+       }
+      },
+      {
+       "name": "Motel Arizona - Live",
+       "uri": "spotify:track:made-up-0072",
+       "type": "track",
+       "artists": [
+        {
+         "name": "Falcons"
+        }
+       ],
+       "album": {
+        "name": "Thaw"
+       }
+      }
+     ]
+    }
+   }
+  ],
+  [
+   "motel arizona the falcons",
+   "track,album,artist,show",
+   {
+    "tracks": {
+     "items": [
+      {
+       "name": "Motel Arizona - 2013 Remaster",
+       "uri": "spotify:track:made-up-0073",
+       "type": "track",
+       "artists": [
+        {
+         "name": "Falcons"
+        }
+       ],
+       "album": {
+        "name": "Motel Arizona (2013 Remaster)"
+       }
+      },
+      {
+       "name": "Motel Arizona",
+       "uri": "spotify:track:made-up-0074",
+       "type": "track",
+       "artists": [
+        {
+         "name": "Gypsum Kings"
+        }
+       ],
+       "album": {
+        "name": "Covers"
+       }
+      }
+     ]
+    },
+    "artists": {
+     "items": [
+      {
+       "name": "Falcons",
+       "uri": "spotify:artist:made-up-0075",
+       "type": "artist"
+      },
+      {
+       "name": "Falcon Road",
+       "uri": "spotify:artist:made-up-0076",
+       "type": "artist"
+      }
+     ]
+    },
+    "albums": {
+     "items": [
+      {
+       "name": "Motel Arizona (2013 Remaster)",
+       "uri": "spotify:album:made-up-0077",
+       "type": "album",
+       "album_type": "album",
+       "artists": [
+        {
+         "name": "Falcons"
+        }
+       ]
+      }
+     ]
+    },
+    "shows": {
+     "items": [
+      {
+       "name": "Motel Stories",
+       "uri": "spotify:show:made-up-0078",
+       "type": "show",
+       "total_episodes": 45
+      }
+     ]
+    }
+   }
+  ]
+ ],
+ "Play the Notebook of a Baker.": [
+  [
+   "the notebook of a baker",
+   "artist,track,album,playlist,show",
+   {
+    "tracks": {
+     "items": [
+      {
+       "name": "Notebook of a Baker",
+       "uri": "spotify:track:made-up-0079",
+       "type": "track",
+       "artists": [
+        {
+         "name": "Flour Boys"
+        }
+       ],
+       "album": {
+        "name": "Crumbs"
+       }
+      }
+     ]
+    },
+    "artists": {
+     "items": [
+      {
+       "name": "The Bakers",
+       "uri": "spotify:artist:made-up-0080",
+       "type": "artist"
+      }
+     ]
+    },
+    "albums": {
+     "items": [
+      {
+       "name": "Notebook",
+       "uri": "spotify:album:made-up-0081",
+       "type": "album",
+       "album_type": "single",
+       "artists": [
+        {
+         "name": "Flour Boys"
+        }
+       ]
+      }
+     ]
+    },
+    "shows": {
+     "items": [
+      {
+       "name": "The Notebook Of A Baker with Olaf Brandt",
+       "uri": "spotify:show:made-up-0082",
+       "type": "show",
+       "total_episodes": 640
+      },
+      {
+       "name": "Baker's Notes",
+       "uri": "spotify:show:made-up-0083",
+       "type": "show",
+       "total_episodes": 15
+      }
+     ]
+    },
+    "playlists": {
+     "items": [
+      {
+       "name": "Baker mornings",
+       "uri": "spotify:playlist:made-up-0084",
+       "type": "playlist"
+      }
+     ]
+    }
+   }
+  ]
+ ],
+ "Play Timmy Fendricks.": [
+  [
+   "timmy fendricks",
+   "artist,track,album,playlist,show",
+   {
+    "tracks": {
+     "items": [
+      {
+       "name": "All Along the Clocktower",
+       "uri": "spotify:track:made-up-0085",
+       "type": "track",
+       "artists": [
+        {
+         "name": "Timi Fendrix"
+        }
+       ],
+       "album": {
+        "name": "Electric Farmland"
+       }
+      },
+      {
+       "name": "Violet Haze",
+       "uri": "spotify:track:made-up-0086",
+       "type": "track",
+       "artists": [
+        {
+         "name": "Timi Fendrix"
+        }
+       ],
+       "album": {
+        "name": "Are You Ready"
+       }
+      }
+     ]
+    },
+    "artists": {
+     "items": [
+      {
+       "name": "Timi Fendrix",
+       "uri": "spotify:artist:made-up-0087",
+       "type": "artist"
+      },
+      {
+       "name": "Tim Hendry",
+       "uri": "spotify:artist:made-up-0088",
+       "type": "artist"
+      }
+     ]
+    },
+    "albums": {
+     "items": [
+      {
+       "name": "Electric Farmland",
+       "uri": "spotify:album:made-up-0089",
+       "type": "album",
+       "album_type": "album",
+       "artists": [
+        {
+         "name": "Timi Fendrix"
+        }
+       ]
+      }
+     ]
+    },
+    "shows": {
+     "items": [
+      {
+       "name": "Guitar Evenings",
+       "uri": "spotify:show:made-up-0090",
+       "type": "show",
+       "total_episodes": 33
+      }
+     ]
+    },
+    "playlists": {
+     "items": [
+      {
+       "name": "This Is Timi Fendrix",
+       "uri": "spotify:playlist:made-up-0091",
+       "type": "playlist"
+      }
+     ]
+    }
+   }
+  ]
+ ],
+ "Play some Rob Farley.": [
+  [
+   "rob farley",
+   "artist,track,album,playlist,show",
+   {
+    "tracks": {
+     "items": [
+      {
+       "name": "Three Little Boats",
+       "uri": "spotify:track:made-up-0092",
+       "type": "track",
+       "artists": [
+        {
+         "name": "Rob Farley & The Whalers"
+        }
+       ],
+       "album": {
+        "name": "Harbour"
+       }
+      },
+      {
+       "name": "One Sun",
+       "uri": "spotify:track:made-up-0093",
+       "type": "track",
+       "artists": [
+        {
+         "name": "Rob Farley & The Whalers"
+        }
+       ],
+       "album": {
+        "name": "Harbour"
+       }
+      }
+     ]
+    },
+    "artists": {
+     "items": [
+      {
+       "name": "Rob Farley & The Whalers",
+       "uri": "spotify:artist:made-up-0094",
+       "type": "artist"
+      },
+      {
+       "name": "Rob Farley",
+       "uri": "spotify:artist:made-up-0095",
+       "type": "artist"
+      }
+     ]
+    },
+    "albums": {
+     "items": [
+      {
+       "name": "Harbour",
+       "uri": "spotify:album:made-up-0096",
+       "type": "album",
+       "album_type": "album",
+       "artists": [
+        {
+         "name": "Rob Farley & The Whalers"
+        }
+       ]
+      }
+     ]
+    },
+    "shows": {
+     "items": [
+      {
+       "name": "Farley Facts",
+       "uri": "spotify:show:made-up-0097",
+       "type": "show",
+       "total_episodes": 9
+      }
+     ]
+    },
+    "playlists": {
+     "items": [
+      {
+       "name": "This Is Rob Farley",
+       "uri": "spotify:playlist:made-up-0098",
+       "type": "playlist"
+      }
+     ]
+    }
+   }
+  ]
+ ],
+ "Play Glow.": [
+  [
+   "glow",
+   "artist,track,album,playlist,show",
+   {
+    "tracks": {
+     "items": [
+      {
+       "name": "Glow",
+       "uri": "spotify:track:made-up-0099",
+       "type": "track",
+       "artists": [
+        {
+         "name": "Zanélle"
+        }
+       ],
+       "album": {
+        "name": "I Am"
+       }
+      },
+      {
+       "name": "Glow",
+       "uri": "spotify:track:made-up-0100",
+       "type": "track",
+       "artists": [
+        {
+         "name": "Lantern Row"
+        }
+       ],
+       "album": {
+        "name": "Night Work"
+       }
+      },
+      {
+       "name": "Glow",
+       "uri": "spotify:track:made-up-0101",
+       "type": "track",
+       "artists": [
+        {
+         "name": "DJ Pepper"
+        }
+       ],
+       "album": {
+        "name": "Glow"
+       }
+      }
+     ]
+    },
+    "artists": {
+     "items": [
+      {
+       "name": "Glow",
+       "uri": "spotify:artist:made-up-0102",
+       "type": "artist"
+      },
+      {
+       "name": "Glowworm",
+       "uri": "spotify:artist:made-up-0103",
+       "type": "artist"
+      }
+     ]
+    },
+    "albums": {
+     "items": [
+      {
+       "name": "Glow",
+       "uri": "spotify:album:made-up-0104",
+       "type": "album",
+       "album_type": "album",
+       "artists": [
+        {
+         "name": "Glow"
+        }
+       ]
+      },
+      {
+       "name": "Glow",
+       "uri": "spotify:album:made-up-0105",
+       "type": "album",
+       "album_type": "single",
+       "artists": [
+        {
+         "name": "DJ Pepper"
+        }
+       ]
+      }
+     ]
+    },
+    "shows": {
+     "items": [
+      {
+       "name": "Glow",
+       "uri": "spotify:show:made-up-0106",
+       "type": "show",
+       "total_episodes": 210
+      }
+     ]
+    },
+    "playlists": {
+     "items": [
+      {
+       "name": "Glow mix",
+       "uri": "spotify:playlist:made-up-0107",
+       "type": "playlist"
+      }
+     ]
+    }
+   }
+  ]
+ ]
+}

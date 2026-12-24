@@ -1,0 +1,1613 @@
+{
+ "version": 1,
+ "generated": "2026-11-23",
+ "matcher": "voice_commands.match(transcript, ctx) -> (intent, args)",
+ "ctx_keys": [
+  "pending_confirm",
+  "claude_inflight",
+  "music_playing",
+  "sleep_timer",
+  "dog_alert",
+  "timer_alert"
+ ],
+ "commands": [
+  {
+   "intent": "confirm.yes",
+   "area": "general",
+   "priority": "must",
+   "status": "new",
+   "samples": [
+    {
+     "text": "yes",
+     "ctx": {
+      "pending_confirm": true
+     }
+    },
+    {
+     "text": "yeah, send it",
+     "ctx": {
+      "pending_confirm": true
+     }
+    },
+    {
+     "text": "Hey Jarvis, yes.",
+     "ctx": {
+      "pending_confirm": true
+     }
+    },
+    {
+     "text": "go ahead",
+     "ctx": {
+      "pending_confirm": true
+     }
+    },
+    {
+     "text": "confirm",
+     "ctx": {
+      "pending_confirm": true
+     }
+    },
+    {
+     "text": "yep",
+     "ctx": {
+      "pending_confirm": true
+     }
+    },
+    {
+     "text": "do it",
+     "ctx": {
+      "pending_confirm": true
+     }
+    }
+   ],
+   "action": "Carry out the one pending action after re-checking it (session still there, question still open, not destructive).",
+   "maps_to": "NEW listener: Pending state (20 s) + run_pending()",
+   "reply": "Whatever the action says, e.g. 'Sent to nova F F.'",
+   "confirm": "is the confirmation",
+   "failure": "That request timed out. Say it again if you still want it.",
+   "safety": "Only valid for 20 s after the read-back, and only as the very next command; anything else cancels the pending action. Without a pending action, 'yes' goes to Home Assistant as today."
+  },
+  {
+   "intent": "confirm.no",
+   "area": "general",
+   "priority": "must",
+   "status": "new",
+   "samples": [
+    {
+     "text": "no",
+     "ctx": {
+      "pending_confirm": true
+     }
+    },
+    {
+     "text": "nope",
+     "ctx": {
+      "pending_confirm": true
+     }
+    },
+    {
+     "text": "don't send it",
+     "ctx": {
+      "pending_confirm": true
+     }
+    },
+    {
+     "text": "cancel",
+     "ctx": {
+      "pending_confirm": true
+     }
+    },
+    {
+     "text": "stop",
+     "ctx": {
+      "pending_confirm": true
+     }
+    },
+    {
+     "text": "never mind",
+     "ctx": {
+      "pending_confirm": true
+     }
+    },
+    {
+     "text": "scratch that",
+     "ctx": {
+      "pending_confirm": true
+     }
+    }
+   ],
+   "action": "Drop the pending action.",
+   "maps_to": "NEW listener: Pending.clear()",
+   "reply": "Okay, not sent.",
+   "confirm": "none",
+   "failure": "",
+   "safety": "Always safe."
+  },
+  {
+   "intent": "general.repeat",
+   "area": "general",
+   "priority": "must",
+   "status": "new",
+   "samples": [
+    "say that again",
+    "repeat that",
+    "what did you say",
+    "come again",
+    "sorry, what?",
+    "pardon",
+    "I didn't catch that"
+   ],
+   "action": "Replay the last spoken reply (the listener keeps its text and WAV).",
+   "maps_to": "NEW listener: self.last_reply + say()",
+   "reply": "The last reply again.",
+   "confirm": "none",
+   "failure": "I have not said anything yet.",
+   "safety": ""
+  },
+  {
+   "intent": "general.help",
+   "area": "general",
+   "priority": "nice",
+   "status": "new",
+   "samples": [
+    "what can you do",
+    "what can I say",
+    "help",
+    "list the voice commands",
+    "show me the commands",
+    "what can I ask you"
+   ],
+   "action": "Speak three examples; show a short command card as the voice-state hint.",
+   "maps_to": "NEW listener: help text from commands.json",
+   "reply": "Try: Claude, does anything need me. Play some jazz. Where is the dog.",
+   "confirm": "none",
+   "failure": "",
+   "safety": ""
+  },
+  {
+   "intent": "claude.open",
+   "area": "claude",
+   "priority": "must",
+   "status": "exists",
+   "samples": [
+    "open Claude",
+    "show Claude",
+    "Claude",
+    "open clog",
+    "show the cloud dashboard",
+    "Hey Claude",
+    "pull up Claude",
+    "open clawed"
+   ],
+   "action": "WallPanel to the Claude dashboard.",
+   "maps_to": "route() 'claude' -> go_page(CLAUDE_URL)",
+   "reply": "(no speech; the page changes)",
+   "confirm": "none",
+   "failure": "Could not switch the page (shown on the orb).",
+   "safety": ""
+  },
+  {
+   "intent": "spotify.show_video",
+   "area": "spotify",
+   "priority": "nice",
+   "status": "new",
+   "samples": [
+    "show the video",
+    "show me the video",
+    "show the podcast video",
+    "watch this",
+    "full screen video",
+    "play the video",
+    "fullscreen"
+   ],
+   "action": "Spotify's full-screen landscape video player for the current episode; playback is not touched. An audio-only item: say so and stay on the dashboard.",
+   "maps_to": "voice_intent -> show_video() -> spotify_echo.show_video(): raise the Spotify task, tap the mini player art (found with uiautomator), check the focused activity is the player AND the display is 960x480 landscape",
+   "reply": "(no speech when shown) / This one is audio only. / Nothing is playing on Spotify.",
+   "confirm": "none",
+   "failure": "Spotify did not open the video. / I could not find Spotify's player bar. (WallPanel is put back in front, landscape locked)",
+   "safety": "The mic guard stops the mic while the video is in front (kernel-panic protection), so no voice command works until the dashboard is back: automatic return after 2 min paused (ECHO_VIDEO_IDLE_S), a tap, or `python3 spotify_echo.py dashboard` on the host."
+  },
+  {
+   "intent": "spotify.hide_video",
+   "area": "spotify",
+   "priority": "nice",
+   "status": "new",
+   "samples": [
+    "hide the video",
+    "close the video",
+    "back to the dashboard",
+    "show the dashboard",
+    "go back to the dashboard"
+   ],
+   "action": "WallPanel in front (REORDER_TO_FRONT), Spotify left playing or paused as it was (never killed), landscape locked (accelerometer_rotation 0, user_rotation 0), then the home dashboard page.",
+   "maps_to": "voice_intent -> hide_video() -> spotify_echo.return_to_dashboard() + go_page(HOME_URL)",
+   "reply": "(no speech)",
+   "confirm": "none",
+   "failure": "The dashboard did not come back. (logged)",
+   "safety": "Heard only while the dashboard is in front (mic guard). The automatic return uses the same function."
+  },
+  {
+   "intent": "nav.home",
+   "area": "claude",
+   "priority": "must",
+   "status": "exists",
+   "samples": [
+    "go home",
+    "go back",
+    "home dashboard",
+    "show home",
+    "close Claude",
+    "go back home",
+    "close clog",
+    "main screen"
+   ],
+   "action": "WallPanel to the home dashboard.",
+   "maps_to": "route() 'home' -> go_page(HOME_URL)",
+   "reply": "(no speech)",
+   "confirm": "none",
+   "failure": "",
+   "safety": ""
+  },
+  {
+   "intent": "claude.sessions",
+   "area": "claude",
+   "priority": "must",
+   "status": "new",
+   "samples": [
+    "show my sessions",
+    "what sessions are running",
+    "how many sessions are there",
+    "list the Claude sessions",
+    "list the clawed sessions",
+    "sessions",
+    "which agents are running"
+   ],
+   "action": "GET bridge /api/sessions; show the Claude page.",
+   "maps_to": "bridge /api/sessions (exists) + voice_commands.sessions_reply()",
+   "reply": "Six sessions. Busy: nova F F and nova F 4. The rest are idle.",
+   "confirm": "none",
+   "failure": "I could not reach the Claude bridge.",
+   "safety": "Names and busy/idle only; no transcript text."
+  },
+  {
+   "intent": "claude.select",
+   "area": "claude",
+   "priority": "must",
+   "status": "new",
+   "samples": [
+    "switch to session two",
+    "select session f f",
+    "go to nova seven c",
+    "open session number three",
+    "switch to clawed session two",
+    "the second session",
+    "nova eff eff",
+    "use session four"
+   ],
+   "action": "Resolve the session (number = dashboard order, or the name ending, e.g. 'f f' = nova-ff); show it on the dashboard; it becomes the voice 'current session'.",
+   "maps_to": "NEW: dashboard reads #session=<name> (selectSession); listener keeps current_session",
+   "reply": "Nova F F.",
+   "confirm": "none",
+   "failure": "I do not see session two. There are six. / Did you mean nova F F or nova F 4?",
+   "safety": "Read-only."
+  },
+  {
+   "intent": "claude.status",
+   "area": "claude",
+   "priority": "must",
+   "status": "new",
+   "samples": [
+    "what is Claude working on",
+    "what's clog doing",
+    "is session two busy",
+    "Claude status",
+    "what is nova f f working on",
+    "what are the sessions doing",
+    "what's cloud up to",
+    "how is session three doing"
+   ],
+   "action": "One line per busy session: what it is doing (last assistant text, shortened by Haiku, secrets redacted).",
+   "maps_to": "NEW bridge GET /api/voice/status[?session=]",
+   "reply": "Nova F F is busy running the loop tests. Nova F 4 is writing the handoff. The rest are idle.",
+   "confirm": "none",
+   "failure": "I could not reach the Claude bridge.",
+   "safety": "Uses the bridge's SECRET_RE redaction; at most 2 sentences per session."
+  },
+  {
+   "intent": "claude.attention",
+   "area": "claude",
+   "priority": "must",
+   "status": "new",
+   "samples": [
+    "does anything need me",
+    "does Claude need me",
+    "anything waiting for me",
+    "who needs me",
+    "any questions for me",
+    "does clog need me",
+    "is anyone waiting on me",
+    "what needs my attention"
+   ],
+   "action": "Read the bridge's attention list (already computed every 6 s by attention.py).",
+   "maps_to": "bridge GET /api/voice_state .attention (exists; names only) -> attention_reply(); reasons need a 1-line bridge change",
+   "reply": "Nova F F has a question, and nova 7 C is waiting for approval. / Nothing needs you right now.",
+   "confirm": "none",
+   "failure": "I could not reach the Claude bridge.",
+   "safety": "Only names and reasons; the question text is read only on request."
+  },
+  {
+   "intent": "claude.question_read",
+   "area": "claude",
+   "priority": "must",
+   "status": "new",
+   "samples": [
+    "what does session f f want",
+    "read me the question",
+    "what is Claude asking",
+    "what does nova seven c want",
+    "what's the question",
+    "what is clawed asking",
+    "read the question from session two"
+   ],
+   "action": "Read the pending question of that session (or the only one waiting): the AskUserQuestion text and options, or the last question; for a tool approval, say which tool and the command in a few words.",
+   "maps_to": "NEW bridge GET /api/voice/question?session=",
+   "reply": "Nova F F asks: rerun the eval on the new branch? Options: yes, or no.",
+   "confirm": "none",
+   "failure": "Nova F F is not waiting for anything.",
+   "safety": "Redacted (SECRET_RE). A tool approval is only described; it can not be answered by voice."
+  },
+  {
+   "intent": "claude.read_last",
+   "area": "claude",
+   "priority": "must",
+   "status": "new",
+   "samples": [
+    "read the last answer",
+    "read me Claude's last reply",
+    "what did Claude say",
+    "read it back",
+    "what did session two say",
+    "read me clawed's last answer",
+    "summarize the last answer",
+    "read the last message from nova f f"
+   ],
+   "action": "Summarize the last assistant message of the current (or named) session in up to 3 spoken sentences; with no session chosen, the last voice answer.",
+   "maps_to": "NEW bridge GET /api/voice/last?session=  (Haiku, no tools)",
+   "reply": "Nova F F said: the loop tests pass, 412 of 412, and it is waiting for review.",
+   "confirm": "none",
+   "failure": "There is no answer from that session yet.",
+   "safety": "Redacted; summary only, never code read aloud."
+  },
+  {
+   "intent": "claude.ask",
+   "area": "claude",
+   "priority": "must",
+   "status": "exists",
+   "samples": [
+    "Claude, what's the capital of France?",
+    "ask Claude how far away the moon is",
+    "clog, how do I boil an egg",
+    "clawed what is 12 times 13",
+    "Cloud, tell me a joke",
+    "tell Claude to write a haiku about rain",
+    "Claudia, what's a good name for a cat?"
+   ],
+   "action": "One-shot question to Haiku with no tools (bridge voice:true).",
+   "maps_to": "route() 'command' -> POST /api/command {voice:true}",
+   "reply": "The answer, 1-3 sentences.",
+   "confirm": "none",
+   "failure": "Sorry, the Claude bridge did not answer.",
+   "safety": "No tools, no MCP: nobody in the room can make it act. 'ask/tell Claude ...' always lands here, never in a live session."
+  },
+  {
+   "intent": "claude.cancel",
+   "area": "claude",
+   "priority": "must",
+   "status": "new",
+   "samples": [
+    "never mind Claude",
+    "cancel the question",
+    {
+     "text": "stop",
+     "ctx": {
+      "claude_inflight": true
+     }
+    },
+    {
+     "text": "cancel",
+     "ctx": {
+      "claude_inflight": true
+     }
+    },
+    {
+     "text": "never mind",
+     "ctx": {
+      "claude_inflight": true
+     }
+    },
+    "clog, never mind"
+   ],
+   "action": "Cancel the in-flight voice question (listener drops the task; the bridge kills its claude -p child when the client goes away).",
+   "maps_to": "NEW listener: keep the ask task + cancel(); NEW bridge: kill proc on client disconnect",
+   "reply": "Okay, cancelled.",
+   "confirm": "none",
+   "failure": "",
+   "safety": "Safe direction."
+  },
+  {
+   "intent": "claude.summarize_today",
+   "area": "claude",
+   "priority": "nice",
+   "status": "new",
+   "samples": [
+    "summarize today",
+    "what did Claude do today",
+    "daily summary",
+    "what got done today",
+    "clog, summarize today",
+    "recap the day",
+    "what did the sessions work on today"
+   ],
+   "action": "Short spoken digest of today's sessions (last messages of each session active today, Haiku, cached 10 min).",
+   "maps_to": "NEW bridge GET /api/voice/today",
+   "reply": "Today: the loop passed review, the Echo listener got Spotify, and two evals ran.",
+   "confirm": "none",
+   "failure": "I could not build today's summary.",
+   "safety": "Redacted; no file paths or numbers that look like secrets."
+  },
+  {
+   "intent": "claude.logs",
+   "area": "claude",
+   "priority": "nice",
+   "status": "new",
+   "samples": [
+    "show the logs",
+    "show the logs for session two",
+    "show me what nova f f is doing",
+    "open the transcript",
+    "show session two's log",
+    "pull up the output from session three"
+   ],
+   "action": "Claude dashboard with that session's live log selected.",
+   "maps_to": "NEW: dashboard #session=<name>&logs=1; listener go_page()",
+   "reply": "(no speech)",
+   "confirm": "none",
+   "failure": "I do not see that session.",
+   "safety": "On-screen only, already redacted by /api/logs."
+  },
+  {
+   "intent": "claude.tell",
+   "area": "claude",
+   "priority": "nice",
+   "status": "new",
+   "samples": [
+    "tell session f f to run the tests",
+    "tell nova seven c to stop after this step",
+    "send to session two that I am back",
+    "tell the current session to commit when it is done",
+    "message session two the build is green",
+    "tell clawed session two to take a break"
+   ],
+   "action": "Read back, then on 'yes' send the text into that session.",
+   "maps_to": "NEW bridge POST /api/voice/send {session, text}; delivery path needs the owner's decision (see plan)",
+   "reply": "Read-back: 'Send to nova F F: run the tests. Yes or no?'  Then: 'Sent.'",
+   "confirm": "always (read-back + yes)",
+   "failure": "That session is gone. / That one needs you at the keyboard.",
+   "safety": "Refused by voice when the text is_destructive() (delete, push, deploy, money, sudo, credentials...). The session keeps its own permission prompts."
+  },
+  {
+   "intent": "claude.approve",
+   "area": "claude",
+   "priority": "later",
+   "status": "new",
+   "samples": [
+    "approve",
+    "approve session f f",
+    "say yes to nova seven c",
+    "allow it",
+    "answer yes to session two",
+    "tell session two yes"
+   ],
+   "action": "Answer 'yes' to a session's open QUESTION (AskUserQuestion / plain question), never to a tool-permission prompt.",
+   "maps_to": "NEW bridge POST /api/voice/answer {session, answer:'yes'} (same delivery as claude.tell)",
+   "reply": "Read-back: 'Nova F F asks: rerun the eval? Answer yes?'  Then: 'Answered yes.'",
+   "confirm": "always (question read back + yes)",
+   "failure": "That one needs you at the keyboard. / Nova F F is not waiting for anything.",
+   "safety": "Never auto-approves. Refused for attention reason 'approval' (Edit/Write/Bash prompts) and whenever the question is_destructive()."
+  },
+  {
+   "intent": "claude.deny",
+   "area": "claude",
+   "priority": "later",
+   "status": "new",
+   "samples": [
+    "deny",
+    "reject session f f",
+    "say no to nova seven c",
+    "tell session two no",
+    "decline the request",
+    "answer no"
+   ],
+   "action": "Answer 'no' to a session's open question.",
+   "maps_to": "NEW bridge POST /api/voice/answer {session, answer:'no'}",
+   "reply": "Read-back: 'Answer no to nova F F?'  Then: 'Answered no.'",
+   "confirm": "yes (one read-back)",
+   "failure": "Nova F F is not waiting for anything.",
+   "safety": "Safe direction, but still confirmed so a TV line can not do it."
+  },
+  {
+   "intent": "claude.stop",
+   "area": "claude",
+   "priority": "later",
+   "status": "new",
+   "samples": [
+    "stop Claude",
+    "cancel the Claude run",
+    "stop session two",
+    "Claude, stop",
+    "abort nova f f",
+    "clog stop"
+   ],
+   "action": "Stop a BACKGROUND session (`claude stop <id>`). Interactive terminal sessions are not stopped by voice.",
+   "maps_to": "NEW bridge POST /api/voice/stop {session}",
+   "reply": "Read-back: 'Stop nova F F? Its current step is lost.'  Then: 'Stopped.'",
+   "confirm": "always",
+   "failure": "That session runs in a terminal; stop it there.",
+   "safety": "Loses work in progress, so confirmed; never for interactive sessions."
+  },
+  {
+   "intent": "claude.new_session",
+   "area": "claude",
+   "priority": "later",
+   "status": "new",
+   "samples": [
+    "start a new Claude session",
+    "new session",
+    "open a fresh session",
+    "spin up a new agent",
+    "clog new session"
+   ],
+   "action": "Start a background session in the default (asking) permission mode with no task yet.",
+   "maps_to": "NEW bridge POST /api/voice/new",
+   "reply": "Read-back: 'Start a new background session?'  Then: 'Started session nova 9 A.'",
+   "confirm": "always",
+   "failure": "I could not start a session.",
+   "safety": "The owner's decision: which directory, model and permission mode."
+  },
+  {
+   "intent": "spotify.open",
+   "area": "spotify",
+   "priority": "must",
+   "status": "exists",
+   "samples": [
+    "open Spotify",
+    "Spotify",
+    "play Spotify",
+    "open spotty fy",
+    "launch spot a fy",
+    "start Spotify"
+   ],
+   "action": "Resume playback in the background behind WallPanel (mic stays on).",
+   "maps_to": "route() 'spotify' -> music('resume') -> spotify_echo.resume()",
+   "reply": "(no speech; orb shows 'Playing ...')",
+   "confirm": "none",
+   "failure": "Spotify did not start playing.",
+   "safety": ""
+  },
+  {
+   "intent": "spotify.show_app",
+   "area": "spotify",
+   "priority": "nice",
+   "status": "exists",
+   "samples": [
+    "show the Spotify app",
+    "open the Spotify app",
+    "put Spotify on the screen",
+    "Spotify app",
+    "open the spotty fy app"
+   ],
+   "action": "Bring the Spotify app itself to the front.",
+   "maps_to": "route() 'spotify','app' -> open_spotify()",
+   "reply": "Opening the Spotify app. Voice is off while it is in front; press Home to come back.",
+   "confirm": "none",
+   "failure": "Could not open Spotify.",
+   "safety": "The mic guard stops the mic while Spotify is in front (kernel-panic protection); say so before switching."
+  },
+  {
+   "intent": "spotify.play",
+   "area": "spotify",
+   "priority": "must",
+   "status": "extend",
+   "samples": [
+    "play Hey Jude by the Beatles",
+    "play the album Abbey Road",
+    "put on Taylor Swift",
+    "play the podcast Slow Spoon",
+    "I want to hear Bohemian Rhapsody",
+    "play Radiohead on spotty fy",
+    "can you play Clocks by Coldplay"
+   ],
+   "action": "Search and play on the Echo's Connect device; pass kind/artist from parse_play_query().",
+   "maps_to": "music('play:...') -> spotify_echo.play() -> spotify_host.play(); EXTEND: use kind+artist",
+   "reply": "(no speech; orb: 'Playing Hey Jude by The Beatles')",
+   "confirm": "none",
+   "failure": "I could not find Hey Jude on Spotify. / The Echo's Spotify player is not online.",
+   "safety": ""
+  },
+  {
+   "intent": "spotify.play_genre",
+   "area": "spotify",
+   "priority": "must",
+   "status": "extend",
+   "samples": [
+    "play some jazz",
+    "play something relaxing",
+    "play music for sleeping",
+    "put on some chill music",
+    "play lo-fi music",
+    "play some 80s rock",
+    "play something upbeat on spot a fy"
+   ],
+   "action": "Search PLAYLISTS for the mood/genre and play the best match as a context.",
+   "maps_to": "NEW spotify_host.play_mood(mood)",
+   "reply": "(no speech; orb: 'Playing Jazz Classics')",
+   "confirm": "none",
+   "failure": "I could not find a jazz playlist.",
+   "safety": ""
+  },
+  {
+   "intent": "spotify.play_liked",
+   "area": "spotify",
+   "priority": "must",
+   "status": "new",
+   "samples": [
+    "play my liked songs",
+    "shuffle my liked songs",
+    "play my favorites",
+    "play songs I like",
+    "play my saved songs",
+    "play my liked songs on spotty fy"
+   ],
+   "action": "Play Liked Songs (optionally shuffled).",
+   "maps_to": "NEW spotify_host.play_liked(shuffle); needs scope user-library-read (re-auth)",
+   "reply": "(no speech; orb: 'Playing your Liked Songs')",
+   "confirm": "none",
+   "failure": "Spotify needs one more permission for that. (until re-auth)",
+   "safety": ""
+  },
+  {
+   "intent": "spotify.play_mine",
+   "area": "spotify",
+   "priority": "must",
+   "status": "new",
+   "samples": [
+    "play my Discover Weekly",
+    "play Release Radar",
+    "play my daily mix two",
+    "shuffle my road trip playlist",
+    "play my workout playlist",
+    "play discover weekly on spot a fy"
+   ],
+   "action": "Find the playlist in the user's own library by name and play it.",
+   "maps_to": "NEW spotify_host.play_my_playlist(name); needs scope playlist-read-private (re-auth)",
+   "reply": "(no speech)",
+   "confirm": "none",
+   "failure": "I could not find a playlist called road trip.",
+   "safety": "Spotify-made playlists (Discover Weekly, Release Radar) may be unreadable to a development-mode app; then fall back to the on-screen search."
+  },
+  {
+   "intent": "spotify.pause",
+   "area": "spotify",
+   "priority": "must",
+   "status": "exists",
+   "samples": [
+    "pause the music",
+    "stop the music",
+    "pause Spotify",
+    "turn off the music",
+    "stop the song",
+    "pause spotty fy",
+    {
+     "text": "stop",
+     "ctx": {
+      "music_playing": true
+     }
+    },
+    {
+     "text": "pause",
+     "ctx": {
+      "music_playing": true
+     }
+    }
+   ],
+   "action": "Pause.",
+   "maps_to": "music('pause') -> spotify_echo.pause()",
+   "reply": "(no speech)",
+   "confirm": "none",
+   "failure": "",
+   "safety": ""
+  },
+  {
+   "intent": "spotify.resume",
+   "area": "spotify",
+   "priority": "must",
+   "status": "exists",
+   "samples": [
+    "resume",
+    "play",
+    "continue the music",
+    "keep playing",
+    "unpause",
+    "turn the music back on",
+    "resume spot a fy"
+   ],
+   "action": "Resume.",
+   "maps_to": "music('resume') -> spotify_echo.resume()",
+   "reply": "(no speech)",
+   "confirm": "none",
+   "failure": "Spotify did not start playing.",
+   "safety": ""
+  },
+  {
+   "intent": "spotify.next",
+   "area": "spotify",
+   "priority": "must",
+   "status": "exists",
+   "samples": [
+    "next",
+    "skip",
+    "next song",
+    "skip this one",
+    "I don't like this song",
+    "spotty fy next"
+   ],
+   "action": "Next track (then resume).",
+   "maps_to": "music('next')",
+   "reply": "(no speech)",
+   "confirm": "none",
+   "failure": "",
+   "safety": ""
+  },
+  {
+   "intent": "spotify.previous",
+   "area": "spotify",
+   "priority": "must",
+   "status": "exists",
+   "samples": [
+    "previous song",
+    "go back a song",
+    "last track",
+    "play the previous song",
+    "previous",
+    "spot a fy back"
+   ],
+   "action": "Previous track.",
+   "maps_to": "music('previous')",
+   "reply": "(no speech)",
+   "confirm": "none",
+   "failure": "",
+   "safety": ""
+  },
+  {
+   "intent": "spotify.restart",
+   "area": "spotify",
+   "priority": "must",
+   "status": "new",
+   "samples": [
+    "restart the song",
+    "start over",
+    "play this song from the beginning",
+    "from the top",
+    "start the song again"
+   ],
+   "action": "Seek to 0.",
+   "maps_to": "NEW spotify_host.seek_to(0); fallback: MEDIA_PREVIOUS (restarts a track more than 3 s in)",
+   "reply": "(no speech)",
+   "confirm": "none",
+   "failure": "",
+   "safety": ""
+  },
+  {
+   "intent": "spotify.now",
+   "area": "spotify",
+   "priority": "must",
+   "status": "extend",
+   "samples": [
+    "what's playing",
+    "what song is this",
+    "who sings this",
+    "who is this",
+    "what album is this",
+    "what is spotty fy playing",
+    "name this song",
+    "what are we listening to"
+   ],
+   "action": "Say the current track (album too when asked).",
+   "maps_to": "music('now') -> spotify_echo.now_playing(); EXTEND: album via currently-playing",
+   "reply": "This is The Wave by Jungle.",
+   "confirm": "none",
+   "failure": "Nothing is playing.",
+   "safety": ""
+  },
+  {
+   "intent": "spotify.play_again",
+   "area": "spotify",
+   "priority": "nice",
+   "status": "new",
+   "samples": [
+    "play that again",
+    "play it again",
+    "replay that song",
+    "play the last song again",
+    "let's hear that again"
+   ],
+   "action": "Previous track (or restart) then resume.",
+   "maps_to": "music('previous')",
+   "reply": "(no speech)",
+   "confirm": "none",
+   "failure": "",
+   "safety": ""
+  },
+  {
+   "intent": "volume.up",
+   "area": "spotify",
+   "priority": "must",
+   "status": "new",
+   "samples": [
+    "turn the music up",
+    "make the music louder",
+    "spotty fy louder",
+    "turn up the music a bit",
+    "crank the music up",
+    "music volume up"
+   ],
+   "action": "Echo media volume one step (+2) up, never above the cap; sent to HA as 'set volume to N'.",
+   "maps_to": "NEW listener: volume_target() + ask_home_assistant('set volume to N') (HA automation voice_echo_volume clamps again)",
+   "reply": "Volume 7. / That is the voice limit, volume 15.",
+   "confirm": "none",
+   "failure": "Sorry, Home Assistant did not answer.",
+   "safety": "Never above VOICE_VOLUME_CAP (default = today's HA ceiling 15); never raises a level already at/over the cap; never uses Spotify's own volume or WallPanel's gain. Plain 'volume up', 'louder', 'turn it up' stay with HA unchanged."
+  },
+  {
+   "intent": "volume.down",
+   "area": "spotify",
+   "priority": "must",
+   "status": "new",
+   "samples": [
+    "turn the music down",
+    "make the music quieter",
+    "the music is too loud",
+    "turn down the spotify",
+    "spot a fy quieter",
+    "music volume down"
+   ],
+   "action": "Echo media volume one step (-2) down, floor 1.",
+   "maps_to": "same as volume.up",
+   "reply": "Volume 3.",
+   "confirm": "none",
+   "failure": "Sorry, Home Assistant did not answer.",
+   "safety": "Lowering is always allowed."
+  },
+  {
+   "intent": "volume.set",
+   "area": "spotify",
+   "priority": "must",
+   "status": "new",
+   "samples": [
+    "set the music volume to 6",
+    "music volume 4",
+    "turn the music to 5",
+    "set spotify volume to three",
+    "music at volume 5",
+    "turn the music all the way up"
+   ],
+   "action": "Set a level, clamped to [1, cap]; 'max'/'all the way up' is ONE step, never a jump to the cap.",
+   "maps_to": "same as volume.up",
+   "reply": "Volume 6. / I can go up to 15 by voice; set 15.",
+   "confirm": "none",
+   "failure": "",
+   "safety": "A request above the cap is clamped to the cap and says so."
+  },
+  {
+   "intent": "spotify.shuffle",
+   "area": "spotify",
+   "priority": "nice",
+   "status": "new",
+   "samples": [
+    "shuffle on",
+    "turn off shuffle",
+    "shuffle this playlist",
+    "stop shuffling",
+    "shuffle",
+    "turn on shuffle"
+   ],
+   "action": "PUT /me/player/shuffle?state=.",
+   "maps_to": "NEW spotify_host.shuffle(on)",
+   "reply": "Shuffle on. / Shuffle off.",
+   "confirm": "none",
+   "failure": "",
+   "safety": ""
+  },
+  {
+   "intent": "spotify.repeat",
+   "area": "spotify",
+   "priority": "nice",
+   "status": "new",
+   "samples": [
+    "repeat this song",
+    "put this on repeat",
+    "repeat the playlist",
+    "turn off repeat",
+    "stop repeating",
+    "loop this"
+   ],
+   "action": "PUT /me/player/repeat?state=track|context|off.",
+   "maps_to": "NEW spotify_host.repeat(state)",
+   "reply": "Repeating this song. / Repeat off.",
+   "confirm": "none",
+   "failure": "",
+   "safety": ""
+  },
+  {
+   "intent": "spotify.like",
+   "area": "spotify",
+   "priority": "nice",
+   "status": "new",
+   "samples": [
+    "like this song",
+    "save this song",
+    "add this to my liked songs",
+    "I love this song",
+    "heart this track",
+    "save the song"
+   ],
+   "action": "Save the current track to Liked Songs.",
+   "maps_to": "NEW spotify_host.save_current(); needs scope user-library-modify (re-auth)",
+   "reply": "Saved to your Liked Songs.",
+   "confirm": "none",
+   "failure": "Spotify needs one more permission for that.",
+   "safety": ""
+  },
+  {
+   "intent": "spotify.unlike",
+   "area": "spotify",
+   "priority": "later",
+   "status": "new",
+   "samples": [
+    "unlike this song",
+    "remove this from my liked songs",
+    "unsave this track",
+    "take this out of my likes",
+    "remove this song from liked songs"
+   ],
+   "action": "Remove the current track from Liked Songs.",
+   "maps_to": "NEW spotify_host.unsave_current()",
+   "reply": "Removed from your Liked Songs.",
+   "confirm": "none",
+   "failure": "",
+   "safety": ""
+  },
+  {
+   "intent": "spotify.queue",
+   "area": "spotify",
+   "priority": "nice",
+   "status": "new",
+   "samples": [
+    "add Hey Jude to the queue",
+    "queue up Bohemian Rhapsody",
+    "play Yellow by Coldplay next",
+    "put Clocks in the queue",
+    "queue the song Africa"
+   ],
+   "action": "Search a track and add it to the queue.",
+   "maps_to": "NEW spotify_host.queue(query)  (POST /me/player/queue; scope already granted)",
+   "reply": "Added Hey Jude to the queue.",
+   "confirm": "none",
+   "failure": "I can only queue songs. / I could not find that song.",
+   "safety": ""
+  },
+  {
+   "intent": "spotify.seek",
+   "area": "spotify",
+   "priority": "nice",
+   "status": "new",
+   "samples": [
+    "skip ahead 30 seconds",
+    "go back 30 seconds",
+    "fast forward",
+    "rewind",
+    "jump forward 2 minutes",
+    "rewind 10 seconds"
+   ],
+   "action": "Seek relative (default 30 s), not below 0.",
+   "maps_to": "NEW spotify_host.seek_by(seconds)",
+   "reply": "(no speech)",
+   "confirm": "none",
+   "failure": "",
+   "safety": ""
+  },
+  {
+   "intent": "spotify.sleep_timer",
+   "area": "spotify",
+   "priority": "nice",
+   "status": "new",
+   "samples": [
+    "stop the music in 30 minutes",
+    "sleep timer 20 minutes",
+    "turn off the music in an hour",
+    "stop the music after this song",
+    "set a sleep timer for half an hour",
+    "pause spotty fy in 45 minutes"
+   ],
+   "action": "Listener-side one-shot timer that pauses Spotify (or at the end of the current track).",
+   "maps_to": "NEW listener: sleep_task (asyncio)",
+   "reply": "Okay, music off in 30 minutes.",
+   "confirm": "none",
+   "failure": "I did not catch how long.",
+   "safety": "Lost if the listener restarts (said in the reply the first time). Does not touch HA timers."
+  },
+  {
+   "intent": "spotify.sleep_cancel",
+   "area": "spotify",
+   "priority": "nice",
+   "status": "new",
+   "samples": [
+    "cancel the sleep timer",
+    "turn off the sleep timer",
+    "keep the music playing",
+    "no sleep timer",
+    "stop the sleep timer"
+   ],
+   "action": "Cancel the sleep timer.",
+   "maps_to": "NEW listener: sleep_task.cancel()",
+   "reply": "Sleep timer cancelled.",
+   "confirm": "none",
+   "failure": "There is no sleep timer.",
+   "safety": ""
+  },
+  {
+   "intent": "spotify.transfer",
+   "area": "spotify",
+   "priority": "later",
+   "status": "new",
+   "samples": [
+    "move the music to the computer",
+    "play this on the desk speakers",
+    "switch the music to the living room",
+    "transfer playback to my phone",
+    "send the music to the computer"
+   ],
+   "action": "Transfer playback to another Connect device (fuzzy name match).",
+   "maps_to": "NEW spotify_host.transfer(device)",
+   "reply": "Playing on Desk.",
+   "confirm": "none",
+   "failure": "I do not see a Spotify device called living room.",
+   "safety": "After a transfer, pause/next use the Web API (Android media keys only reach the Echo)."
+  },
+  {
+   "intent": "spotify.radio",
+   "area": "spotify",
+   "priority": "later",
+   "status": "new",
+   "samples": [
+    "play Radiohead radio",
+    "play songs like this",
+    "start a radio station based on this song",
+    "play more like this",
+    "play something like Bon Iver"
+   ],
+   "action": "Artist/track radio.",
+   "maps_to": "NEW spotify_host.radio(seed): search a '<seed> radio' / 'This Is <artist>' playlist; else on-screen search",
+   "reply": "(no speech)",
+   "confirm": "none",
+   "failure": "Here is Spotify's search for Radiohead radio.",
+   "safety": "Spotify's recommendations endpoint is closed to new apps, so this is a playlist search."
+  },
+  {
+   "intent": "dog.where",
+   "area": "dog",
+   "priority": "must",
+   "status": "new",
+   "samples": [
+    "where's the dog",
+    "can you see the dog",
+    "is the dog in the room",
+    "where is my dog",
+    "find the dog",
+    "where's the doggo",
+    "where's the pup"
+   ],
+   "action": "GET 127.0.0.1:5180/status -> dog_reply('dog.where').",
+   "maps_to": "dogwatch /status (exists) + voice_commands.dog_reply()",
+   "reply": "The dog is on the bed, lying down. / I do not see the dog. The dog was last seen at 2:14 am, 20 minutes ago.",
+   "confirm": "none",
+   "failure": "The dog watcher is not answering. / It is too dark in there to see.",
+   "safety": "Text only; no picture leaves dogwatch."
+  },
+  {
+   "intent": "dog.on_bed",
+   "area": "dog",
+   "priority": "must",
+   "status": "new",
+   "samples": [
+    "is the dog on the bed",
+    "is the dog in bed",
+    "is the dog still on her bed",
+    "did the dog get on the bed",
+    "is the doggy on the bed",
+    "is anyone on the bed"
+   ],
+   "action": "bed.on from /status.",
+   "maps_to": "dogwatch /status + dog_reply()",
+   "reply": "Yes, the dog has been on the bed for 42 minutes.",
+   "confirm": "none",
+   "failure": "The bed is not marked yet. Say: calibrate the bed.",
+   "safety": ""
+  },
+  {
+   "intent": "dog.bed_time",
+   "area": "dog",
+   "priority": "must",
+   "status": "new",
+   "samples": [
+    "how long has the dog been on the bed",
+    "how long has the dog been sleeping",
+    "how long has the pup been on her bed",
+    "how many minutes has the dog been on the bed",
+    "how long is the dog on the bed",
+    "how long has the dog been lying there"
+   ],
+   "action": "bed.minutes / since, or when it left (timeline).",
+   "maps_to": "dogwatch /status + dog_reply()",
+   "reply": "About 42 minutes, since 1:05 am.",
+   "confirm": "none",
+   "failure": "The dog is not on the bed now. The dog left it at 1:50 am.",
+   "safety": ""
+  },
+  {
+   "intent": "dog.last_move",
+   "area": "dog",
+   "priority": "must",
+   "status": "new",
+   "samples": [
+    "when did the dog last move",
+    "has the dog moved",
+    "when did the dog get up",
+    "has the dog woken up yet",
+    "when was the dog last seen",
+    "when did the doggo last move"
+   ],
+   "action": "Last activity change to/from moving in the timeline.",
+   "maps_to": "dogwatch /status + dog_reply()",
+   "reply": "The dog last moved at 3:12 am, 20 minutes ago.",
+   "confirm": "none",
+   "failure": "",
+   "safety": ""
+  },
+  {
+   "intent": "dog.activity",
+   "area": "dog",
+   "priority": "must",
+   "status": "new",
+   "samples": [
+    "what's the dog doing",
+    "is the dog asleep",
+    "is the dog moving",
+    "how's the dog",
+    "check on the dog",
+    "is the pup awake",
+    "is the dog OK"
+   ],
+   "action": "Current activity.",
+   "maps_to": "dogwatch /status + dog_reply()",
+   "reply": "The dog is lying down, since 2:40 am.",
+   "confirm": "none",
+   "failure": "",
+   "safety": ""
+  },
+  {
+   "intent": "dog.show",
+   "area": "dog",
+   "priority": "must",
+   "status": "new",
+   "samples": [
+    "show me the dog",
+    "dog cam",
+    "let me see the dog",
+    "show the dog camera",
+    "pull up the dog page",
+    "can I see the pup"
+   ],
+   "action": "v1: WallPanel to the dog status page (text). v2 (the owner decides): a live picture on the Echo itself.",
+   "maps_to": "NEW listener go_page(DOG_URL); needs the nginx step 7 from dogwatch READY.md (sudo)",
+   "reply": "Here is the dog.",
+   "confirm": "none",
+   "failure": "The dog page is not set up yet.",
+   "safety": "Camera frames stay on the LAN. Today nginx blocks pictures to every client; v2 would allow the Echo's own IP only."
+  },
+  {
+   "intent": "dog.snapshot",
+   "area": "dog",
+   "priority": "nice",
+   "status": "new",
+   "samples": [
+    "take a picture of the dog",
+    "take a photo",
+    "snap the dog",
+    "grab a snapshot",
+    "dog picture",
+    "say cheese"
+   ],
+   "action": "Save the current frame privately.",
+   "maps_to": "NEW dogwatch POST /snapshot/save (loopback only) -> $DATA/manual/<stamp>.jpg, dir 700, file 600",
+   "reply": "Saved a picture.",
+   "confirm": "none",
+   "failure": "Dog watching is paused, so the camera is off. / It is too dark for a picture.",
+   "safety": "Never sent anywhere; expires and purges with the other pictures (dogwatch purge)."
+  },
+  {
+   "intent": "dog.pause",
+   "area": "dog",
+   "priority": "must",
+   "status": "new",
+   "samples": [
+    "stop watching the dog",
+    "pause the dog watcher",
+    "turn off dog watch",
+    "dogwatch off",
+    "privacy mode",
+    "turn off the dog camera"
+   ],
+   "action": "Pause analysis: the camera stream is closed.",
+   "maps_to": "MQTT dogwatch/switch/analysis/set OFF (same as `dogwatch off`)",
+   "reply": "Dog watching paused. The camera stream is closed.",
+   "confirm": "none",
+   "failure": "The dog watcher is not answering.",
+   "safety": "Privacy direction: never confirmed, always allowed."
+  },
+  {
+   "intent": "dog.resume",
+   "area": "dog",
+   "priority": "must",
+   "status": "new",
+   "samples": [
+    "start watching the dog",
+    "resume the dog watcher",
+    "dog watch on",
+    "watch the dog",
+    "keep an eye on the dog",
+    "privacy mode off"
+   ],
+   "action": "Resume analysis.",
+   "maps_to": "MQTT dogwatch/switch/analysis/set ON (same as `dogwatch on`)",
+   "reply": "Watching the dog again.",
+   "confirm": "none",
+   "failure": "The dog watcher is not answering.",
+   "safety": ""
+  },
+  {
+   "intent": "dog.alert",
+   "area": "dog",
+   "priority": "must",
+   "status": "new",
+   "samples": [
+    "tell me when the dog leaves the bed",
+    "let me know when the dog wakes up",
+    "alert me if the dog gets on the couch",
+    "tell me when the dog comes back",
+    "let me know when the pup gets off her bed",
+    "wake me up if the dog leaves the room"
+   ],
+   "action": "One-shot alert (events: bed_off, bed_on, furniture, gone, seen, moves, rests), expires after 4 h.",
+   "maps_to": "NEW dogwatch POST /voice/alert {event} (loopback) -> fires once -> chime + spoken line on the Echo",
+   "reply": "Okay, I will tell you when the dog leaves the bed.  Later: 'The dog just left the bed.'",
+   "confirm": "none",
+   "failure": "The bed is not marked yet. / It is dark in there, so I may miss it. / I can tell you when the dog leaves or gets on the bed, moves, leaves the room or comes back.",
+   "safety": "Respects quiet hours (chime only). Never fires in a dark room or while paused."
+  },
+  {
+   "intent": "dog.alert_cancel",
+   "area": "dog",
+   "priority": "must",
+   "status": "new",
+   "samples": [
+    "cancel the dog alert",
+    "never mind the dog alert",
+    "clear the dog alert",
+    "forget the dog alert",
+    "remove my dog alert"
+   ],
+   "action": "Cancel the one-shot alert.",
+   "maps_to": "NEW dogwatch DELETE /voice/alert",
+   "reply": "Dog alert cancelled.",
+   "confirm": "none",
+   "failure": "There is no dog alert.",
+   "safety": ""
+  },
+  {
+   "intent": "dog.report",
+   "area": "dog",
+   "priority": "nice",
+   "status": "new",
+   "samples": [
+    "dog report",
+    "how was the dog today",
+    "what did the dog do today",
+    "how long did the dog sleep today",
+    "give me the dog summary",
+    "dog's day"
+   ],
+   "action": "Today's numbers from timeline.jsonl.",
+   "maps_to": "NEW dogwatch GET /report?since=midnight",
+   "reply": "Today the dog was on the bed for 3 hours 10 minutes, got up 6 times, and last moved at 2:40 pm.",
+   "confirm": "none",
+   "failure": "No dog history today yet.",
+   "safety": "Numbers only."
+  },
+  {
+   "intent": "dog.calibrate",
+   "area": "dog",
+   "priority": "nice",
+   "status": "new",
+   "samples": [
+    "calibrate the bed",
+    "recalibrate the dog camera",
+    "set up the couch region",
+    "mark the bed",
+    "redo the bed region",
+    "calibrate dogwatch"
+   ],
+   "action": "Save a calibration frame + grid (`dogwatch calibrate`); the box itself is drawn on the computer.",
+   "maps_to": "dogwatch calibrate (CLI, exists)",
+   "reply": "Saved a calibration picture. Draw the bed on the computer at 127.0.0.1 port 5180, slash calibrate.",
+   "confirm": "none",
+   "failure": "It is too dark to calibrate. Turn a light on first.",
+   "safety": "The calibrate page stays host-only; voice never sets a region."
+  },
+  {
+   "intent": "dog.dark",
+   "area": "dog",
+   "priority": "nice",
+   "status": "new",
+   "samples": [
+    "is it too dark for the camera",
+    "can the camera see",
+    "is the dog camera working",
+    "is the dog's room dark",
+    "why can't you see the dog",
+    "can you see anything"
+   ],
+   "action": "dark/luma from /status.",
+   "maps_to": "dogwatch /status + dog_reply()",
+   "reply": "Yes, it is too dark in there to see. Brightness 3 out of 255.",
+   "confirm": "none",
+   "failure": "",
+   "safety": ""
+  },
+  {
+   "intent": "dog.person",
+   "area": "dog",
+   "priority": "nice",
+   "status": "new",
+   "samples": [
+    "is anyone in the room",
+    "is someone with the dog",
+    "can the camera see anyone",
+    "is the room empty",
+    "is there a person in the dog's room",
+    "who is in the room"
+   ],
+   "action": "person from /status (only when person detection is on).",
+   "maps_to": "dogwatch /status + dog_reply()",
+   "reply": "No one is in view.",
+   "confirm": "none",
+   "failure": "Person detection is off, so I can not tell.",
+   "safety": "Never says who: there is no face recognition."
+  },
+  {
+   "intent": "dog.quiet",
+   "area": "dog",
+   "priority": "later",
+   "status": "new",
+   "samples": [
+    "mute the dog alerts",
+    "dog alerts off",
+    "turn on the dog alerts",
+    "silence the dog chimes",
+    "unmute the dog alerts"
+   ],
+   "action": "Quiet flag for dog chimes/speech (plus fixed quiet hours VOICE_DOG_QUIET=22:00-07:00).",
+   "maps_to": "NEW dogwatch flag file $CONF/quiet",
+   "reply": "Dog alerts muted. / Dog alerts on.",
+   "confirm": "none",
+   "failure": "",
+   "safety": ""
+  },
+  {
+   "intent": "dog.person_detection",
+   "area": "dog",
+   "priority": "later",
+   "status": "new",
+   "samples": [
+    "turn on person detection",
+    "turn off person detection",
+    "person detection off",
+    "enable person detection",
+    "disable person detection"
+   ],
+   "action": "MQTT dogwatch/switch/person_detection/set.",
+   "maps_to": "MQTT (exists)",
+   "reply": "Person detection on. It never recognises faces.",
+   "confirm": "yes when turning ON",
+   "failure": "",
+   "safety": "Turning on watches people, so it is confirmed; turning off is never confirmed."
+  },
+  {
+   "intent": "timer.set",
+   "area": "timer",
+   "priority": "must",
+   "status": "new",
+   "samples": [
+    "set a timer for 10 minutes",
+    "set a pasta timer for 9 minutes",
+    "set a ten minute timer",
+    "a 5 minute egg timer",
+    "set a timer for an hour and a half",
+    "set a timer for 1 hour 15 minutes",
+    "timer 90 seconds"
+   ],
+   "action": "Start a named timer with an absolute end time, saved to disk.",
+   "maps_to": "echo_timers.TimerManager.handle (listener-owned; HA refuses timers from this device)",
+   "reply": "Pasta timer set for 9 minutes.",
+   "confirm": "no",
+   "failure": "Spoken short reason; nothing changes.",
+   "safety": "Kitchen only; no device or money effects."
+  },
+  {
+   "intent": "timer.left",
+   "area": "timer",
+   "priority": "must",
+   "status": "new",
+   "samples": [
+    "how much time is left",
+    "how long is left on the pasta timer",
+    "what timers are running",
+    "how much time is left on the egg timer",
+    "how long left"
+   ],
+   "action": "Read the time left.",
+   "maps_to": "echo_timers.TimerManager.handle (listener-owned; HA refuses timers from this device)",
+   "reply": "Pasta timer: 8 minutes 30 seconds left.",
+   "confirm": "no",
+   "failure": "Spoken short reason; nothing changes.",
+   "safety": "Kitchen only; no device or money effects."
+  },
+  {
+   "intent": "timer.cancel",
+   "area": "timer",
+   "priority": "must",
+   "status": "new",
+   "samples": [
+    "cancel the pasta timer",
+    "cancel the timer",
+    "stop the egg timer",
+    "delete the rice timer",
+    "remove the timer"
+   ],
+   "action": "Cancel one timer.",
+   "maps_to": "echo_timers.TimerManager.handle (listener-owned; HA refuses timers from this device)",
+   "reply": "Pasta timer canceled.",
+   "confirm": "no",
+   "failure": "Spoken short reason; nothing changes.",
+   "safety": "Kitchen only; no device or money effects."
+  },
+  {
+   "intent": "timer.cancel_all",
+   "area": "timer",
+   "priority": "must",
+   "status": "new",
+   "samples": [
+    "cancel all timers",
+    "clear all timers",
+    "stop all the timers",
+    "delete all timers",
+    "cancel every timer"
+   ],
+   "action": "Cancel every timer.",
+   "maps_to": "echo_timers.TimerManager.handle (listener-owned; HA refuses timers from this device)",
+   "reply": "All timers canceled.",
+   "confirm": "no",
+   "failure": "Spoken short reason; nothing changes.",
+   "safety": "Kitchen only; no device or money effects."
+  },
+  {
+   "intent": "timer.add",
+   "area": "timer",
+   "priority": "must",
+   "status": "new",
+   "samples": [
+    "add 2 minutes to the pasta timer",
+    "add two minutes to the timer",
+    "add five minutes to the rice timer",
+    "put 3 minutes on the egg timer",
+    "give the pasta timer 2 more minutes"
+   ],
+   "action": "Extend a timer.",
+   "maps_to": "echo_timers.TimerManager.handle (listener-owned; HA refuses timers from this device)",
+   "reply": "Pasta timer: 10 minutes left.",
+   "confirm": "no",
+   "failure": "Spoken short reason; nothing changes.",
+   "safety": "Kitchen only; no device or money effects."
+  },
+  {
+   "intent": "agenda.day",
+   "area": "agenda",
+   "priority": "must",
+   "status": "new",
+   "samples": ["what's my day look like", "what's on today", "what's on tomorrow", "what's on my calendar today",
+               "what do I have tomorrow", "what's on Thursday", "tomorrow's schedule"],
+   "action": "Read one day of the shared Google calendar (calendar.family through HA), built locally.",
+   "maps_to": "echo_calendar.Agenda.answer",
+   "reply": "Today you have three things: Dentist at 9 am, Lunch at noon, and Soccer at 4:30 pm.",
+   "confirm": "no",
+   "failure": "Cached copy with 'As of <time>,'; 'I can not reach the calendar right now.' with no copy.",
+   "safety": "Read-only; event text is not sent to Claude, not logged, not cached as audio."
+  },
+  {
+   "intent": "agenda.week",
+   "area": "agenda",
+   "priority": "nice",
+   "status": "new",
+   "samples": ["what's on this week", "what does my week look like", "what's on my agenda for this week",
+               "what do we have going on this week", "what's on the calendar this week"],
+   "action": "Read the next seven days (at most five items, then 'and N more').",
+   "maps_to": "echo_calendar.Agenda.answer",
+   "reply": "This week you have six things. Tomorrow, Thanksgiving day at 2:30 pm; ...",
+   "confirm": "no",
+   "failure": "As agenda.day.",
+   "safety": "Read-only."
+  },
+  {
+   "intent": "agenda.next",
+   "area": "agenda",
+   "priority": "nice",
+   "status": "new",
+   "samples": ["what's next on the calendar", "what's my next event", "when is my next appointment",
+               "what's coming up on the calendar", "next appointment"],
+   "action": "Say what is under way and the next event.",
+   "maps_to": "echo_calendar.Agenda.answer",
+   "reply": "Next up: Thanksgiving day, tomorrow at 2:30 pm.",
+   "confirm": "no",
+   "failure": "As agenda.day.",
+   "safety": "Read-only."
+  },
+  {
+   "intent": "agenda.when",
+   "area": "agenda",
+   "priority": "nice",
+   "status": "new",
+   "samples": ["when is Thanksgiving", "when's the dentist", "when is grandma's visit", "what time is the game",
+               "what day is the recital"],
+   "action": "Find the event by title in the next 62 days; with no match the phrase goes on to HA / Claude.",
+   "maps_to": "echo_calendar.Agenda.answer",
+   "reply": "Thanksgiving day is tomorrow at 2:30 pm.",
+   "confirm": "no",
+   "failure": "No match: falls through (not an error).",
+   "safety": "Read-only."
+  },
+  {
+   "intent": "agenda.show",
+   "area": "agenda",
+   "priority": "nice",
+   "status": "new",
+   "samples": ["show my calendar", "show me the family calendar", "open the calendar", "pull up my schedule",
+               "calendar"],
+   "action": "Open www/agenda.html with the seven days in the URL fragment.",
+   "maps_to": "echo_listener.Listener.agenda_intent",
+   "reply": "Here is the calendar.",
+   "confirm": "no",
+   "failure": "'I can not reach the calendar right now.'",
+   "safety": "Read-only; the events never reach a server (fragment)."
+  }
+ ]
+}

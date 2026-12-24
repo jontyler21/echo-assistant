@@ -1,0 +1,18 @@
+[Unit]
+Description=Echo assistant: Kokoro voice (127.0.0.1:10201)
+
+[Service]
+EnvironmentFile=@CONF@/echo.env
+Environment=OMP_NUM_THREADS=4 TTS_THREADS=4 HF_HUB_OFFLINE=1
+# the voice library loads a copy of itself from here; /tmp may forbid running programs
+Environment=TMPDIR=@DATA@/tmp
+ExecStart=@DATA@/venvs/tts/bin/python -I @ROOT@/tts-lab/wyoming_tts_server.py --engine kokoro --voice af_heart --uri tcp://127.0.0.1:10201
+# started means it answers: the listener starts after it and speaks its first words
+ExecStartPost=/bin/bash -c 'until (exec 3<>/dev/tcp/127.0.0.1/10201) 2>/dev/null; do sleep 0.3; done'
+TimeoutStartSec=90
+MemoryMax=4G
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=default.target

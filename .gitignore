@@ -1,0 +1,22 @@
+__pycache__/
+*.pyc
+.venv/
+.fail/
+*.bak*
+*.log
+*.wav
+*.onnx
+*.tflite
+*.pmtiles
+*.apk
+models/
+# your own settings and secrets never belong in git
+.env
+*.env
+!*.env.example
+!config/secrets.example.env
+echo-assistant.toml
+**/token
+*.pem
+*.key
+tv_refs/

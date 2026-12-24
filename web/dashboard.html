@@ -1,0 +1,1246 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=960,height=480,initial-scale=1,user-scalable=no">
+<title>Home</title>
+<meta name="description" content="Echo Show home screen: time, weather over a landscape, indoor climate, now playing and headlines.">
+<style>
+/* Hallmark · custom · shape: app screen · scope: app · signature: the landscape window behind a two-column glance (time and home on the left, news on the right) · type: system sans (Roboto on the Echo), 16/18/22/28/44/88 · deal: none (custom, device-constrained) */
+/* critique: one focal point (the clock) over a calm window; every label 16px+; no tracked caps, no emoji icons; card only where text needs it; zero added animation: only the existing one-shot fades */
+/* waive 48: none. answered: AA checked per scene by echo-beauty/contrast.py on headless renders */
+  :root {
+    --font: Roboto, "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+    --ink: #F6F3EE;
+    --ink-2: rgba(246,243,238,.88);
+    --ink-3: rgba(246,243,238,.76);
+    --hair: rgba(255,255,255,.14);
+    --hair-strong: rgba(255,255,255,.22);
+    --press: rgba(255,255,255,.08);
+    --accent: #F3BE7A;                 /* follows time of day, set by body.tod-* */
+    --shadow-text: 0 1px 2px rgba(0,0,0,.45);
+    --detail-bg: #10151F;
+    --skeleton: rgba(255,255,255,.10);
+    --np-art-bg: rgba(255,255,255,.10);
+    --np-track: rgba(255,255,255,.18);
+    --bg-start: #0f1a2c;
+    --bg-mid: #12203a;
+    --bg-end: #16294a;
+    --rain: #9FD3FF;
+    --sun: #FFD27A;
+    --cloud: #EEF2F7;
+    --cloud-2: #C9D3DF;
+    --gap: 24px;
+    --accent-dawn: #F7B9A0;
+    --accent-day: #F3BE7A;
+    --accent-dusk: #F59E78;
+    --accent-night: #B9C8F2;
+    --card-fallback: rgba(14,20,34,.48);
+    --fade-0: rgba(14,20,34,0);
+    --fade-1: rgba(14,20,34,.55);
+    --video-bg: #05070B;
+    --light-ink: #1E2030;
+    --light-ink-2: rgba(30,32,48,.84);
+    --light-ink-3: rgba(30,32,48,.72);
+    --light-hair: rgba(30,32,48,.14);
+    --light-hair-strong: rgba(30,32,48,.2);
+  }
+  body.tod-dawn  { --accent: var(--accent-dawn); }
+  body.tod-day   { --accent: var(--accent-day); }
+  body.tod-dusk  { --accent: var(--accent-dusk); }
+  body.tod-night { --accent: var(--accent-night); }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { overflow-x: clip; }
+  body {
+    font-family: var(--font);
+    width: 960px;
+    height: 480px;
+    overflow: hidden;
+    color: var(--ink);
+    background: linear-gradient(135deg, var(--bg-start), var(--bg-mid), var(--bg-end));
+    -webkit-font-smoothing: antialiased;
+    font-variant-numeric: tabular-nums;
+  }
+  #weather-bg { position: absolute; inset: 0; opacity: 0; pointer-events: none; z-index: 0; }
+  #weather-bg.active { opacity: 1; }
+  .particle, .rain-drop, .snowflake { display: none; }  /* the old particle fallback stays off: the window scene draws weather */
+
+  /* ── Grid: a 336px glance column and the news card ── */
+  .dashboard {
+    position: relative;
+    z-index: 1;
+    width: 960px;
+    height: 480px;
+    display: grid;
+    grid-template-columns: 336px minmax(0, 1fr);
+    column-gap: var(--gap);
+    padding: 20px var(--gap) 20px;
+  }
+  .glance {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    text-shadow: var(--shadow-text);
+  }
+
+  /* time is the focal point */
+  .clock-sm {
+    font-size: 88px;
+    font-weight: 300;
+    line-height: .92;
+    letter-spacing: -2px;
+    color: var(--ink);
+    white-space: nowrap;
+  }
+  .clock-sm .ampm {
+    font-size: 22px;
+    font-weight: 400;
+    letter-spacing: 0;
+    color: var(--ink-2);
+    margin-left: 8px;
+  }
+  .date-sm {
+    margin-top: 8px;
+    font-size: 22px;
+    font-weight: 400;
+    color: var(--ink-2);
+  }
+
+  /* weather: icon, temperature, condition; sun times under it */
+  .weather-compact {
+    margin-top: 16px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .weather-compact .wi { width: 44px; height: 44px; flex-shrink: 0; }
+  .weather-compact .wi svg { display: block; width: 44px; height: 44px; }
+  .weather-compact .wtemp { font-size: 44px; font-weight: 300; line-height: 1; letter-spacing: -1px; }
+  .weather-compact .wunit { font-size: 28px; font-weight: 300; color: var(--ink-2); align-self: flex-start; margin-left: -8px; }
+  .weather-compact .wcond { font-size: 18px; color: var(--ink-2); line-height: 1.2; }
+  .sun-times {
+    margin-top: 12px;
+    display: flex;
+    gap: 20px;
+    font-size: 18px;
+    color: var(--ink-2);
+    white-space: nowrap;
+  }
+  .sun-times span { display: inline-flex; align-items: center; gap: 8px; }
+  .sun-times svg { width: 22px; height: 22px; flex-shrink: 0; }
+
+  .conn-dot { display: none; }
+
+  /* now playing: 100px art, title 18, artist 16 */
+  .now-playing {
+    margin-top: auto;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    min-width: 0;
+    padding-top: 16px;
+  }
+  .now-playing.empty { display: none; }
+  .now-playing .np-art {
+    width: 100px;
+    height: 100px;
+    border-radius: 12px;
+    background: var(--np-art-bg);
+    flex-shrink: 0;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--ink-2);
+  }
+  .now-playing .np-art svg { width: 40px; height: 40px; }
+  .now-playing .np-art img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .now-playing .np-info { display: flex; flex-direction: column; gap: 4px; min-width: 0; flex: 1; }
+  .now-playing .np-title, .now-playing .np-artist, .now-playing .np-source {
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .now-playing .np-title { font-size: 18px; font-weight: 500; color: var(--ink); }
+  .now-playing .np-artist { font-size: 16px; color: var(--ink-2); }
+  .now-playing .np-source { font-size: 16px; color: var(--ink-3); }
+  .now-playing .np-state { flex-shrink: 0; display: flex; color: var(--ink); }
+  .now-playing .np-prog { height: 3px; margin-top: 8px; border-radius: 2px; background: var(--np-track); overflow: hidden; }
+  .now-playing .np-prog i { display: block; height: 100%; width: 0; background: var(--accent); }
+
+  /* indoor: two quiet tiles on the bottom edge */
+  .indoor-temps {
+    margin-top: 16px;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    column-gap: 16px;
+    padding-top: 16px;
+    border-top: 1px solid var(--hair);
+  }
+  .now-playing.empty + .indoor-temps { margin-top: auto; }
+  .indoor-zone { display: flex; align-items: flex-start; gap: 12px; min-width: 0; }
+  .zone-icon { width: 24px; height: 24px; flex-shrink: 0; color: var(--ink-2); margin-top: 1px; }
+  .zone-icon svg { display: block; width: 24px; height: 24px; }
+  .zone-info { min-width: 0; }
+  .zone-label { font-size: 16px; color: var(--ink-2); line-height: 1.25; }
+  .zone-temp { font-size: 28px; font-weight: 300; line-height: 1.15; color: var(--ink); }
+  .zone-humidity { font-size: 16px; color: var(--ink-2); margin-left: 8px; white-space: nowrap; }
+  .zone-humidity .drop { width: 14px; height: 14px; vertical-align: -1px; margin-right: 4px; }
+  .zone-target { font-size: 16px; color: var(--ink-3); }
+  .zone-target:empty { display: none; }
+
+  /* ── Household notes: covers the news card while there are notes ── */
+  .notes-card {
+    grid-column: 2;
+    grid-row: 1;
+    z-index: 2;
+    align-self: start;
+    height: 372px;
+    box-sizing: border-box;
+    padding: 10px 14px;
+    background: var(--ws-card, var(--card-fallback));
+    border: 1px solid var(--hair-strong);
+    border-radius: 16px;
+    overflow: hidden;
+    display: none;
+    flex-direction: column;
+  }
+  .notes-card.on { display: flex; }
+  .note-row { display: flex; align-items: center; height: 87px; border-top: 1px solid var(--hair-strong); }
+  .note-row:first-child { border-top: 0; }
+  .note-text {
+    flex: 1; min-width: 0; max-height: 78px; overflow: hidden; margin-right: 12px;
+    font-size: 21px; line-height: 26px; color: var(--ink); overflow-wrap: break-word;
+  }
+  .note-done {
+    flex: none; width: 88px; height: 56px; border-radius: 12px; border: 1px solid var(--hair-strong);
+    background: transparent; color: var(--ink); font: inherit; font-size: 20px;
+  }
+
+  /* ── News card ── */
+  .news-card {
+    grid-column: 2;
+    grid-row: 1;
+    align-self: start;
+    height: 372px;              /* ends above the lower edge of the landscape */
+    background: var(--ws-card, var(--card-fallback));
+    border: 1px solid var(--hair-strong);
+    border-radius: 16px;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+  .news-header {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    padding: 16px 20px 12px;
+    border-bottom: 1px solid var(--hair);
+  }
+  .news-title { font-size: 18px; font-weight: 500; color: var(--ink); }
+  .news-updated { font-size: 16px; color: var(--ink-3); }
+  .news-list { flex: 1; overflow: hidden; position: relative; }
+  /* a still fade on the last row, so a clipped headline reads as "more below" (static: no layer animates) */
+  .news-list::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 28px; pointer-events: none;
+    background: linear-gradient(to bottom, var(--fade-0), var(--fade-1)); }
+  .news-scroll {
+    position: absolute; inset: 0; overflow-y: auto; padding: 2px 0 8px;
+    scrollbar-width: none;
+  }
+  .news-scroll::-webkit-scrollbar { display: none; }
+  .news-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 16px;
+    padding: 12px 20px;
+    cursor: pointer;
+    border-top: 1px solid var(--hair);
+    -webkit-tap-highlight-color: transparent;
+  }
+  .news-item:first-child { border-top: 0; }
+  .news-item:active { background: var(--press); }
+  .news-item:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+  .news-item .src-icon { width: 20px; height: 20px; flex-shrink: 0; margin-top: 2px; }
+  .news-item .src-icon svg { width: 20px; height: 20px; display: block; }
+  .news-item .headline {
+    font-size: 18px;
+    line-height: 1.33;
+    color: var(--ink);
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow-wrap: break-word;
+  }
+  .news-item .vid-badge { width: 22px; height: 22px; flex-shrink: 0; margin-top: 1px; }
+  .news-item .vid-badge svg { width: 22px; height: 22px; display: block; }
+
+  /* empty, loading and error states */
+  .news-empty {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 16px;
+    height: 100%;
+    padding: 0 20px;
+    font-size: 16px;
+    color: var(--ink-3);
+  }
+  .news-empty .sk { display: block; height: 14px; border-radius: 7px; background: var(--skeleton); }
+  .news-empty .sk:nth-child(2) { width: 82%; }
+  .news-empty .sk:nth-child(3) { width: 64%; }
+  .news-empty.error .sk { display: none; }
+
+  /* ── Story detail: full screen, solid, one-shot entrance ── */
+  .story-detail {
+    position: fixed;
+    left: 0; top: 0; width: 960px; height: 480px;
+    background: var(--detail-bg);
+    z-index: 10;
+    display: flex;
+    flex-direction: column;
+    padding: 20px 28px 16px;
+    overflow-y: auto;
+    scrollbar-width: none;
+    animation: storySlideIn .22s ease-out 1;
+  }
+  .story-detail::-webkit-scrollbar { display: none; }
+  @keyframes storySlideIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+  .story-detail .sd-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; flex-shrink: 0; }
+  .story-detail .sd-source { display: flex; align-items: center; gap: 12px; }
+  .story-detail .sd-source .src-icon, .story-detail .sd-source .src-icon svg { width: 24px; height: 24px; display: block; }
+  .story-detail .sd-source-name { font-size: 16px; font-weight: 500; color: var(--ink-2); }
+  .story-detail .sd-close {
+    display: inline-flex; align-items: center; gap: 8px;
+    min-height: 44px; padding: 0 16px;
+    font: 500 16px var(--font);
+    color: var(--ink);
+    background: var(--press);
+    border: 1px solid var(--hair-strong);
+    border-radius: 22px;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .story-detail .sd-close:active { background: var(--hair-strong); }
+  .story-detail .sd-close:disabled { opacity: .5; }
+  .story-detail .sd-close:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .story-detail .sd-close svg { width: 18px; height: 18px; }
+  .story-detail .sd-title { font-size: 26px; font-weight: 500; line-height: 1.25; margin-bottom: 8px; flex-shrink: 0; overflow-wrap: break-word; min-width: 0; }
+  .story-detail .sd-meta { font-size: 16px; color: var(--ink-3); margin-bottom: 12px; flex-shrink: 0; }
+  .story-detail .sd-body {
+    font-size: 18px; line-height: 1.55; color: var(--ink-2);
+    flex: 1; overflow-y: auto; scrollbar-width: none; max-width: 760px;
+  }
+  .story-detail .sd-body::-webkit-scrollbar { display: none; }
+  .story-detail .sd-body p { margin-bottom: 12px; }
+  .story-detail .sd-main { display: flex; gap: 20px; flex: 1; min-height: 0; }
+  .story-detail .sd-video { flex: 0 0 42%; max-width: 400px; align-self: flex-start; }
+  .story-detail .sd-video-frame { position: relative; width: 100%; padding-top: 56.25%; background: var(--video-bg); border-radius: 12px; overflow: hidden; }
+  .story-detail .sd-video-frame video, .story-detail .sd-video-frame iframe { position: absolute; left: 0; top: 0; width: 100%; height: 100%; border: 0; background: var(--video-bg); }
+  .story-detail .sd-text { flex: 1; min-width: 0; display: flex; flex-direction: column; min-height: 0; }
+
+  /* fallback when the window scene did not load */
+  body.day-bright { --ink: var(--light-ink); --ink-2: var(--light-ink-2); --ink-3: var(--light-ink-3); --hair: var(--light-hair); --hair-strong: var(--light-hair-strong); --shadow-text: none; }
+
+  @media (prefers-reduced-motion: reduce) {
+    .story-detail { animation: none; }
+  }
+</style>
+</head>
+<body>
+  <div id="weather-bg"></div>
+
+  <div class="dashboard">
+    <div class="glance">
+      <div class="clock-sm" id="clock">12:00<span class="ampm">pm</span></div>
+      <div class="date-sm" id="date-line">&nbsp;</div>
+      <div class="weather-compact">
+        <span class="wi" id="weather-icon"></span>
+        <span class="wtemp" id="weather-temp"></span><span class="wunit">&deg;</span>
+        <span class="wcond" id="weather-condition"></span>
+      </div>
+      <div class="sun-times" id="sun-times"></div>
+      <div class="conn-dot" id="conn-dot"></div>
+      <div class="now-playing empty" id="now-playing"></div>
+      <div class="indoor-temps">
+        <div class="indoor-zone">
+          <span class="zone-icon"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 11 12 4l8.5 7"/><path d="M5.5 9.5V20h13V9.5"/><path d="M10 20v-5.5h4V20"/></svg></span>
+          <div class="zone-info">
+            <div class="zone-label">Room 1</div>
+            <div><span class="zone-temp" id="main-temp"></span><span class="zone-humidity" id="main-humidity"></span></div>
+            <div class="zone-target" id="main-target"></div>
+          </div>
+        </div>
+        <div class="indoor-zone">
+          <span class="zone-icon"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 20h5v-4.5h4.5V11h4.5V6.5h3"/><path d="M3.5 20h17"/></svg></span>
+          <div class="zone-info">
+            <div class="zone-label">Room 2</div>
+            <div><span class="zone-temp" id="temp-2"></span><span class="zone-humidity" id="humidity-2"></span></div>
+            <div class="zone-target" id="target-2"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="notes-card" id="notes-card"></div>
+    <div class="news-card">
+      <div class="news-header">
+        <span class="news-title">News and science</span>
+        <span class="news-updated" id="news-updated"></span>
+      </div>
+      <div class="news-list">
+        <div class="news-scroll" id="news-scroll">
+          <div class="news-empty" id="news-empty"><span class="sk"></span><span class="sk"></span><span class="sk"></span><span class="ne-text">Loading headlines</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+<script src="echo-config.js"></script>
+<script src="weather3/weather-scene.js?v=3"></script>
+<script>
+(function() {
+  'use strict';
+
+  // echo-config.js is written by the installer: entity names and labels, nothing secret
+  var CFG = window.ECHO_CONFIG || {};
+  CFG.climate = CFG.climate || [];
+  [].forEach.call(document.querySelectorAll('.indoor-zone'), function (z, i) {
+    if (CFG.climate[i]) z.querySelector('.zone-label').textContent = CFG.climate[i].label;
+    else z.style.display = 'none';
+  });
+
+  var HA_HOST = location.hostname || '192.0.2.20';
+  var HA_PORT = location.port || '8123';
+  // Home Assistant states come from a read-only endpoint on the nginx proxy (8443), which
+  // adds the HA token server side. No token is ever sent to this page.
+  var DASH_URL = (location.port === '8443' ? '' : 'https://' + HA_HOST + ':8443') + '/ha/dash';
+  var POLL_MS = 5000;
+  var NEWS_URL = '//' + HA_HOST + ':' + HA_PORT + '/local/news.json';
+
+  var states = {};
+  var pollTimer = null;
+  var pollBusy = false;
+
+  var $clock = document.getElementById('clock');
+  var $dateLine = document.getElementById('date-line');
+  var $weatherIcon = document.getElementById('weather-icon');
+  var $weatherTemp = document.getElementById('weather-temp');
+  var $weatherCondition = document.getElementById('weather-condition');
+  var $mainTemp = document.getElementById('main-temp');
+  var $mainHumidity = document.getElementById('main-humidity');
+  var $mainTarget = document.getElementById('main-target');
+  var $temp2 = document.getElementById('temp-2');
+  var $humidity2 = document.getElementById('humidity-2');
+  var $target2 = document.getElementById('target-2');
+  var $sunTimes = document.getElementById('sun-times');
+  var $connDot = document.getElementById('conn-dot');
+  var $weatherBg = document.getElementById('weather-bg');
+  var $nowPlaying = document.getElementById('now-playing');
+  var $newsScroll = document.getElementById('news-scroll');
+  var $newsEmpty = document.getElementById('news-empty');
+  var $newsUpdated = document.getElementById('news-updated');
+
+  var WEATHER_ICONS = {
+    'clear-night': '\u{1F319}',
+    'cloudy': '☁️',
+    'exceptional': '⚠️',
+    'fog': '\u{1F32B}️',
+    'hail': '\u{1F9CA}',
+    'lightning': '⚡',
+    'lightning-rainy': '⚡',
+    'partlycloudy': '⛅',
+    'pouring': '\u{1F327}️',
+    'rainy': '\u{1F326}️',
+    'snowy': '\u{1F328}️',
+    'snowy-rainy': '\u{1F328}️',
+    'sunny': '☀️',
+    'windy': '\u{1F32C}️',
+    'windy-variant': '\u{1F32C}️',
+  };
+
+  // Borderless vector icons for the conditions whose emoji draw on a square card in Android's font.
+  var WI_CLOUD = '<path d="M7.5 14.5a3.6 3.6 0 010-7.2 5 5 0 019.5 1.2 3.1 3.1 0 01-.5 6z" fill="#E6EDF5"/>';
+  var WI_LINE = function (c, d) { return '<path d="' + d + '" stroke="' + c + '" stroke-width="1.7" stroke-linecap="round" fill="none"/>'; };
+  function wiSvg(inner) { return '<svg viewBox="0 0 24 24" width="34" height="34" style="display:block">' + inner + '</svg>'; }
+  var WEATHER_SVG = {
+    'fog': wiSvg(WI_CLOUD.replace('M7.5 14.5', 'M7.5 12.5').replace('a3.6', 'a3.4') +
+      WI_LINE('#CBD5E1', 'M4.5 16.2h15') + WI_LINE('#B6C2D2', 'M6.5 19.4h11') + WI_LINE('#CBD5E1', 'M8.5 22.4h7')),
+    'rainy': wiSvg(WI_CLOUD + WI_LINE('#7DD3FC', 'M9 17.2l-1 3') + WI_LINE('#7DD3FC', 'M13 17.2l-1 3') + WI_LINE('#7DD3FC', 'M17 17.2l-1 3')),
+    'pouring': wiSvg(WI_CLOUD + WI_LINE('#38BDF8', 'M8.5 16.6l-1.2 4.2') + WI_LINE('#38BDF8', 'M12.2 16.6L11 20.8') + WI_LINE('#38BDF8', 'M15.9 16.6l-1.2 4.2') + WI_LINE('#38BDF8', 'M19.4 16.6l-1 3.4')),
+    'snowy': wiSvg(WI_CLOUD + '<g fill="#FFFFFF"><circle cx="8.5" cy="18" r="1.3"/><circle cx="12.5" cy="20.5" r="1.3"/><circle cx="16.5" cy="18" r="1.3"/></g>'),
+    'snowy-rainy': wiSvg(WI_CLOUD + WI_LINE('#7DD3FC', 'M8.5 17.2l-1 3') + '<g fill="#FFFFFF"><circle cx="12.5" cy="19.5" r="1.3"/></g>' + WI_LINE('#7DD3FC', 'M16.5 17.2l-1 3')),
+    'hail': wiSvg(WI_CLOUD + '<g fill="#BAE6FD" stroke="#7DD3FC" stroke-width=".6"><circle cx="8.5" cy="18.2" r="1.4"/><circle cx="12.5" cy="20.6" r="1.4"/><circle cx="16.5" cy="18.2" r="1.4"/></g>'),
+    'windy': wiSvg(WI_LINE('#CBD5E1', 'M3 9h10.5a2.6 2.6 0 10-2.4-3.5') + WI_LINE('#E6EDF5', 'M3 13.5h15a2.8 2.8 0 11-2.6 3.8') + WI_LINE('#B6C2D2', 'M3 18h7.5a2.2 2.2 0 11-2 3')),
+    'windy-variant': null
+  };
+  WEATHER_SVG['windy-variant'] = WEATHER_SVG['windy'];
+
+  var CONDITION_NAMES = {
+    'clear-night': 'Clear',
+    'cloudy': 'Cloudy',
+    'exceptional': 'Exceptional',
+    'fog': 'Foggy',
+    'hail': 'Hail',
+    'lightning': 'Storm',
+    'lightning-rainy': 'Storm',
+    'partlycloudy': 'Pt. Cloudy',
+    'pouring': 'Heavy Rain',
+    'rainy': 'Rain',
+    'snowy': 'Snow',
+    'snowy-rainy': 'Sleet',
+    'sunny': 'Sunny',
+    'windy': 'Windy',
+    'windy-variant': 'Windy',
+  };
+
+  var TIME_PALETTES = {
+    morning: {
+      sunny:   ['#ff9a56','#ff6b6b','#4a90d9', false],
+      cloudy:  ['#8e7c68','#7a6f63','#5a6a7a', false],
+      rainy:   ['#5a6472','#4e5a66','#3d4a5c', false],
+      snowy:   ['#c8d6e5','#dfe6ed','#a4b0be', false],
+      default: ['#c77d52','#b06040','#4a6a8a', false],
+    },
+    day: {
+      sunny:   ['#4facfe','#43e97b','#38d9a9', true],
+      cloudy:  ['#8e9eab','#a8bac4','#7f9baa', false],
+      rainy:   ['#5b7d94','#4a6a7f','#3d5a6e', false],
+      snowy:   ['#e8ecf1','#d8dfe8','#c5cdd8', true],
+      stormy:  ['#3d3d5c','#2d2d4a','#1a1a3e', false],
+      default: ['#4facfe','#00f2fe','#38d9a9', true],
+    },
+    evening: {
+      sunny:   ['#f7971e','#e44d26','#c33764', false],
+      cloudy:  ['#6a5f50','#5a4f42','#4a3f38', false],
+      rainy:   ['#434a5a','#3a4050','#2e3444', false],
+      snowy:   ['#8c94a0','#7a8290','#6a7280', false],
+      default: ['#c94b4b','#8b4a8b','#4b134f', false],
+    },
+    night: {
+      'clear-night': ['#0c1445','#0a0e2a','#050818', false],
+      cloudy:  ['#1a1a2e','#16213e','#0f3460', false],
+      rainy:   ['#141420','#0f1328','#0a0e1f', false],
+      snowy:   ['#1e2535','#1a2030','#151a28', false],
+      stormy:  ['#1a0a2e','#150825','#0f051e', false],
+      default: ['#0c1445','#0f1a3a','#0a1428', false],
+    },
+  };
+
+  // v3 icons: one line family (24 grid, 1.6 stroke, round joins), colour only where it carries meaning
+  var IC = {
+    sun: '<circle cx="12" cy="12" r="4.2" fill="var(--sun)" stroke="none"/><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.5 5.5l1.7 1.7M16.8 16.8l1.7 1.7M5.5 18.5l1.7-1.7M16.8 7.2l1.7-1.7" stroke="var(--sun)"/>',
+    moon: '<path d="M19 14.6A7.6 7.6 0 0 1 9.4 5a7.6 7.6 0 1 0 9.6 9.6z" fill="var(--cloud)" stroke="none"/>',
+    cloud: '<path d="M7.2 18.5h10.3a3.7 3.7 0 0 0 .4-7.4 5.6 5.6 0 0 0-10.8 1.2 3.1 3.1 0 0 0 .1 6.2z" fill="var(--cloud)" stroke="none"/>',
+    cloudHi: '<path d="M7.2 15.5h10.3a3.7 3.7 0 0 0 .4-7.4 5.6 5.6 0 0 0-10.8 1.2 3.1 3.1 0 0 0 .1 6.2z" fill="var(--cloud)" stroke="none"/>'
+  };
+  function icon(inner) { return '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">' + inner + '</svg>'; }
+  function drops(c, d) { return '<path d="' + d + '" stroke="' + c + '"/>'; }
+  var V3_ICONS = {
+    'sunny': icon(IC.sun),
+    'clear-night': icon(IC.moon),
+    'partlycloudy': icon('<g transform="translate(-3 -3) scale(.8)">' + IC.sun + '</g>' + IC.cloud.replace('M7.2 18.5', 'M8.2 19.5')),
+    'cloudy': icon('<path d="M9 13.5h9a3 3 0 0 0 .3-6 4.6 4.6 0 0 0-8.8 1" fill="var(--cloud-2)" stroke="none"/>' + IC.cloud),
+    'exceptional': icon(IC.cloud),
+    'fog': icon(IC.cloudHi + '<path d="M4.5 18.5h15M7 21.5h10" stroke="var(--cloud-2)"/>'),
+    'rainy': icon(IC.cloudHi + drops('var(--rain)', 'M8.5 18l-1 3M12.5 18l-1 3M16.5 18l-1 3')),
+    'pouring': icon(IC.cloudHi + drops('var(--rain)', 'M7.5 17.5l-1.4 4.2M11.2 17.5l-1.4 4.2M14.9 17.5l-1.4 4.2M18.4 17.5l-1 3')),
+    'lightning': icon(IC.cloudHi + '<path d="M12.8 16l-2.6 4h3l-2 3.6" stroke="var(--sun)"/>'),
+    'lightning-rainy': icon(IC.cloudHi + '<path d="M12.8 16l-2.6 4h3l-2 3.6" stroke="var(--sun)"/>' + drops('var(--rain)', 'M7.5 18l-1 3M17.5 18l-1 3')),
+    'snowy': icon(IC.cloudHi + '<g fill="var(--cloud)"><circle cx="8.5" cy="19" r="1.2"/><circle cx="12.5" cy="21.4" r="1.2"/><circle cx="16.5" cy="19" r="1.2"/></g>'),
+    'snowy-rainy': icon(IC.cloudHi + drops('var(--rain)', 'M8.5 18l-1 3M16.5 18l-1 3') + '<circle cx="12.4" cy="20" r="1.2" fill="var(--cloud)"/>'),
+    'hail': icon(IC.cloudHi + '<g fill="none" stroke="var(--rain)"><circle cx="8.5" cy="19.2" r="1.3"/><circle cx="12.5" cy="21.2" r="1.3"/><circle cx="16.5" cy="19.2" r="1.3"/></g>'),
+    'windy': icon('<path d="M3 9h10.5a2.6 2.6 0 1 0-2.4-3.5M3 13.5h15a2.8 2.8 0 1 1-2.6 3.8M3 18h7.5a2.2 2.2 0 1 1-2 3" stroke="var(--cloud)"/>')
+  };
+  V3_ICONS['windy-variant'] = V3_ICONS['windy'];
+  var SUNRISE_SVG = icon('<path d="M4 18h16M7.5 18a4.5 4.5 0 0 1 9 0" stroke="var(--sun)"/><path d="M12 4v6M9.5 6.5 12 4l2.5 2.5" stroke="var(--ink-2)"/>');
+  var SUNSET_SVG = icon('<path d="M4 18h16M7.5 18a4.5 4.5 0 0 1 9 0" stroke="var(--accent)"/><path d="M12 4v6M9.5 7.5 12 10l2.5-2.5" stroke="var(--ink-2)"/>');
+  var DROP_SVG = '<svg viewBox="0 0 24 24" class="drop"><path d="M12 3s-6.5 7.2-6.5 11.6a6.5 6.5 0 0 0 13 0C18.5 10.2 12 3 12 3z" fill="var(--rain)"/></svg>';
+  var NOTE_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5.5l10-2V16"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/></svg>';
+
+  // ── Theme ──
+  function getTimePeriod(hour) {
+    if (hour >= 5 && hour < 10) return 'morning';
+    if (hour >= 10 && hour < 17) return 'day';
+    if (hour >= 17 && hour < 21) return 'evening';
+    return 'night';
+  }
+
+  function getWeatherCategory(condition) {
+    if (!condition) return 'default';
+    if (condition.includes('snow') || condition === 'hail') return 'snowy';
+    if (condition.includes('rain') || condition === 'pouring') return 'rainy';
+    if (condition.includes('lightning')) return 'stormy';
+    if (condition === 'cloudy' || condition === 'fog' || condition === 'partlycloudy') return 'cloudy';
+    if (condition === 'sunny') return 'sunny';
+    if (condition === 'clear-night') return 'clear-night';
+    return 'default';
+  }
+
+  function applyTheme() {
+    var now = new Date();
+    var h = now.getHours();
+    var period = getTimePeriod(h);
+    var w = states[CFG.weather || 'weather.home'];
+    var condition = w ? w.state : '';
+    var cat = getWeatherCategory(condition);
+
+    var palette = TIME_PALETTES[period];
+    var colors = palette[cat] || palette['default'];
+
+    document.documentElement.style.setProperty('--bg-start', colors[0]);
+    document.documentElement.style.setProperty('--bg-mid', colors[1]);
+    document.documentElement.style.setProperty('--bg-end', colors[2]);
+
+    document.body.classList.toggle('night-mode', period === 'night');
+    var tod = window.WeatherScene && window.WeatherScene.todFrom ? window.WeatherScene.todFrom(states['sun.sun']) : (period === 'night' ? 'night' : 'day');
+    if (document.body.getAttribute('data-tod') !== tod) {
+      document.body.setAttribute('data-tod', tod);
+      document.body.className = document.body.className.replace(/\btod-\w+/g, '').trim() + ' tod-' + tod;
+    }
+
+    // Weather window scene (weather/weather-scene.js) replaces the old particles when it loaded
+    if (window.WeatherScene && window.WeatherScene.active()) {
+      document.body.classList.remove('day-bright');
+      window.WeatherScene.update(states);
+      return;
+    }
+    document.body.classList.toggle('day-bright', colors[3]);
+    updateWeatherEffects(condition);
+  }
+
+  function updateWeatherEffects(condition) {
+    $weatherBg.innerHTML = '';
+    $weatherBg.classList.remove('active');
+
+    if (!condition) return;
+
+    var isRainy = condition.includes('rain') || condition === 'pouring';
+    var isSnowy = condition.includes('snow') || condition === 'hail';
+    var isStormy = condition.includes('lightning');
+
+    if (isRainy || isStormy) {
+      var count = condition === 'pouring' || isStormy ? 60 : 30;
+      for (var i = 0; i < count; i++) {
+        var d = document.createElement('div');
+        d.className = 'rain-drop';
+        d.style.left = Math.random() * 100 + '%';
+        d.style.height = (15 + Math.random() * 25) + 'px';
+        d.style.animationDuration = (0.4 + Math.random() * 0.4) + 's';
+        d.style.animationDelay = Math.random() * 2 + 's';
+        $weatherBg.appendChild(d);
+      }
+      $weatherBg.classList.add('active');
+    } else if (isSnowy) {
+      for (var j = 0; j < 40; j++) {
+        var s = document.createElement('div');
+        s.className = 'snowflake';
+        s.style.left = Math.random() * 100 + '%';
+        s.style.width = s.style.height = (2 + Math.random() * 4) + 'px';
+        s.style.animationDuration = (6 + Math.random() * 10) + 's';
+        s.style.animationDelay = Math.random() * 6 + 's';
+        $weatherBg.appendChild(s);
+      }
+      $weatherBg.classList.add('active');
+    } else if (condition === 'sunny' || condition === 'partlycloudy') {
+      for (var k = 0; k < 8; k++) {
+        var p = document.createElement('div');
+        p.className = 'particle';
+        p.style.left = Math.random() * 100 + '%';
+        p.style.bottom = '0';
+        p.style.width = p.style.height = (2 + Math.random() * 3) + 'px';
+        p.style.animationDuration = (8 + Math.random() * 12) + 's';
+        p.style.animationDelay = Math.random() * 8 + 's';
+        $weatherBg.appendChild(p);
+      }
+      $weatherBg.classList.add('active');
+    }
+  }
+
+  // ── Clock ──
+  var lastClock = '';
+  function updateClock() {
+    var now = new Date();
+    var h = now.getHours();
+    var m = String(now.getMinutes()).padStart(2, '0');
+    var h12 = h === 0 ? 12 : h > 12 ? h - 12 : h;
+    var ampm = h >= 12 ? 'pm' : 'am';
+
+    var stamp = h12 + ':' + m + ampm;
+    if (stamp === lastClock) return;
+    lastClock = stamp;
+    $clock.innerHTML = h12 + ':' + m + '<span class="ampm">' + ampm + '</span>';
+
+    var days = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+    var months = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+    $dateLine.textContent = days[now.getDay()] + ', ' + months[now.getMonth()] + ' ' + now.getDate();
+
+    applyTheme();
+  }
+
+  // ── Weather ──
+  function updateWeather() {
+    var w = states[CFG.weather || 'weather.home'];
+    if (!w) return;
+
+    var condition = w.state || '';
+    var ic = V3_ICONS[condition] || V3_ICONS['cloudy'];
+    if ($weatherIcon.getAttribute('data-c') !== condition) { $weatherIcon.setAttribute('data-c', condition); $weatherIcon.innerHTML = ic; }
+    $weatherTemp.textContent = Math.round(parseFloat(w.attributes.temperature) || 0);
+    $weatherCondition.textContent = CONDITION_NAMES[condition] || condition;
+  }
+
+  // ── Indoor ──
+  function updateIndoor() {
+    var climate1 = states[(CFG.climate[0] || {}).entity];
+    var climate2 = states[(CFG.climate[1] || {}).entity];
+
+    if (climate1) {
+      var mt = climate1.attributes.current_temperature;
+      $mainTemp.textContent = mt ? Math.round(mt) + '°' : '--';
+      var mh = climate1.attributes.current_humidity;
+      $mainHumidity.innerHTML = mh ? DROP_SVG + Math.round(mh) + '%' : '';
+      var mst = climate1.attributes.temperature;
+      $mainTarget.textContent = mst ? 'Set ' + Math.round(mst) + '°' : '';
+    }
+
+    if (climate2) {
+      var ut = climate2.attributes.current_temperature;
+      $temp2.textContent = ut ? Math.round(ut) + '°' : '--';
+      var uh = climate2.attributes.current_humidity;
+      $humidity2.innerHTML = uh ? DROP_SVG + Math.round(uh) + '%' : '';
+      var ust = climate2.attributes.temperature;
+      $target2.textContent = ust ? 'Set ' + Math.round(ust) + '°' : '';
+    }
+
+  }
+
+  // ── Sun times ──
+  function updateSunTimes() {
+    var sun = states['sun.sun'];
+    if (!sun || !sun.attributes) return;
+
+    var attrs = sun.attributes;
+    function formatTime(iso) {
+      if (!iso) return '--';
+      var d = new Date(iso);
+      var hh = d.getHours();
+      var mm = String(d.getMinutes()).padStart(2, '0');
+      var ap = hh >= 12 ? 'pm' : 'am';
+      hh = hh === 0 ? 12 : hh > 12 ? hh - 12 : hh;
+      return hh + ':' + mm + ' ' + ap;
+    }
+
+    var html = '<span>' + SUNRISE_SVG + formatTime(attrs.next_rising) + '</span><span>' + SUNSET_SVG + formatTime(attrs.next_setting) + '</span>';
+    if ($sunTimes.getAttribute('data-h') !== html) { $sunTimes.setAttribute('data-h', html); $sunTimes.innerHTML = html; }
+  }
+
+  // ── Now Playing ──
+  // Two sources: Home Assistant media_player entities (from /ha/dash) and Spotify on the Echo
+  // itself, which is not an HA entity. The host polls Spotify (Web API, adb fallback) and
+  // serves it, with album art shrunk to 100 px, through the Claude bridge on nginx 8443
+  // (GET /bridge/api/now_playing, a long poll). The Echo never fetches from the internet.
+  var NP_BRIDGE = 'https://' + HA_HOST + ':8443/bridge/';
+  var NP_HIDE_PAUSED_MS = 10 * 60 * 1000;     // a paused player leaves the bar after 10 min
+  var spot = null, spotRecv = 0, spotSeq = -1, npKey = '', npPausedSeen = {};
+
+  function pollSpotify() {
+    var xhr = new XMLHttpRequest();
+    xhr.open('GET', NP_BRIDGE + 'api/now_playing?since=' + spotSeq + '&wait=25', true);
+    xhr.timeout = 40000;
+    xhr.onload = function() {
+      var ok = false;
+      if (xhr.status === 200) {
+        try { spot = JSON.parse(xhr.responseText); spotRecv = Date.now(); spotSeq = spot.seq; ok = true; } catch (e) {}
+      }
+      if (ok) updateNowPlaying();
+      setTimeout(pollSpotify, ok ? 500 : 20000);
+    };
+    xhr.onerror = xhr.ontimeout = function() { setTimeout(pollSpotify, 20000); };
+    xhr.send();
+  }
+
+  function npCandidates() {
+    var now = Date.now(), out = [];
+    if (spot && spotRecv && now - spotRecv < 120000 && (spot.state === 'playing' || spot.state === 'paused')) {
+      var prog = spot.progress_ms + (spot.state === 'playing' ? now - spotRecv : 0);
+      out.push({ key: 'spotify', playing: spot.state === 'playing',
+                 pausedMs: spot.state === 'paused' ? spot.paused_for_s * 1000 + (now - spotRecv) : 0,
+                 title: spot.title, artist: spot.artist, source: 'Spotify', icon: '\u{1F3B5}',
+                 art: spot.art ? NP_BRIDGE + spot.art : '',
+                 frac: spot.duration_ms ? Math.min(prog / spot.duration_ms, 1) : -1 });
+    }
+    var seen = {};
+    for (var eid in states) {
+      if (!eid.startsWith('media_player.')) continue;
+      var st = states[eid], a = st.attributes || {};
+      if (st.state !== 'playing' && st.state !== 'paused') continue;
+      seen[eid] = 1;
+      if (st.state === 'paused') { if (!npPausedSeen[eid]) npPausedSeen[eid] = now; }
+      else delete npPausedSeen[eid];
+      var app = a.app_name || a.source || '', friendly = a.friendly_name || '';
+      var art = a.entity_picture || a.media_image_url || a.entity_picture_local || '';
+      if (art && !art.startsWith('http')) art = '//' + HA_HOST + ':' + HA_PORT + art;
+      out.push({ key: eid, playing: st.state === 'playing',
+                 pausedMs: st.state === 'paused' ? now - npPausedSeen[eid] : 0,
+                 title: a.media_title || a.media_content_id || app || friendly,
+                 artist: a.media_artist || a.media_album_name || '', source: app || friendly,
+                 icon: npAppIcon(app || friendly), art: art, frac: -1 });
+    }
+    for (var k in npPausedSeen) if (!seen[k]) delete npPausedSeen[k];
+    return out.filter(function(c) { return c.playing || c.pausedMs < NP_HIDE_PAUSED_MS; });
+  }
+
+  function npAppIcon(name) {
+    var APP_ICONS = {
+      'youtube tv': '\u{1F4FA}', 'youtube': '▶️', 'netflix': '\u{1F3AC}',
+      'hulu': '\u{1F4FA}', 'disney+': '✨', 'disney plus': '✨',
+      'amazon': '\u{1F4E6}', 'prime video': '\u{1F4E6}', 'hbo': '\u{1F3AC}',
+      'spotify': '\u{1F3B5}', 'apple music': '\u{1F3B5}', 'apple tv': '\u{1F34E}',
+      'plex': '\u{1F3AC}', 'peacock': '\u{1F4FA}', 'paramount': '\u{1F4FA}',
+      'twitch': '\u{1F3AE}', 'tubi': '\u{1F4FA}',
+    };
+    var n = (name || '').toLowerCase();
+    for (var k in APP_ICONS) if (n.includes(k)) return APP_ICONS[k];
+    return '\u{1F3B5}';
+  }
+
+  function updateNowPlaying() {
+    var list = npCandidates(), active = null;
+    // playing beats paused; among equals Spotify on the Echo first, then the most recent pause
+    for (var i = 0; i < list.length; i++) {
+      var c = list[i];
+      if (!active || (c.playing && !active.playing) ||
+          (c.playing === active.playing && !c.playing && c.pausedMs < active.pausedMs)) active = c;
+    }
+    if (!active) {
+      if (npKey !== '') { $nowPlaying.innerHTML = ''; $nowPlaying.classList.add('empty'); npKey = ''; }
+      return;
+    }
+    // drawn, not emoji: Android draws ⏸ as an orange emoji but ▶ as a white glyph
+    var stateIcon = active.playing
+      ? '<svg width="20" height="20" viewBox="0 0 18 18"><path d="M4 2.5v13l11-6.5z" fill="currentColor"/></svg>'
+      : '<svg width="20" height="20" viewBox="0 0 18 18"><rect x="3.5" y="2.5" width="4" height="13" rx="1" fill="currentColor"/><rect x="10.5" y="2.5" width="4" height="13" rx="1" fill="currentColor"/></svg>';
+    var key = [active.key, active.playing, active.title, active.artist, active.art, active.frac >= 0].join('|');
+    if (key !== npKey) {
+      npKey = key;
+      var artHtml = active.art
+        ? '<div class="np-art"><img src="' + escapeAttr(active.art) + '" alt="" onerror="this.parentNode.innerHTML=window.__npNote"></div>'
+        : '<div class="np-art">' + NOTE_SVG + '</div>';
+      window.__npNote = NOTE_SVG;
+      $nowPlaying.innerHTML = artHtml + '<div class="np-info">'
+        + '<span class="np-title">' + escapeHtml(active.title || active.source) + '</span>'
+        + (active.artist ? '<span class="np-artist">' + escapeHtml(active.artist) + '</span>' : '')
+        + (active.source ? '<span class="np-source">' + escapeHtml(active.source) + '</span>' : '')
+        + (active.frac >= 0 ? '<div class="np-prog"><i></i></div>' : '')
+        + '</div><span class="np-state">' + stateIcon + '</span>';
+      $nowPlaying.classList.remove('empty');
+    }
+    if (active.frac >= 0) {
+      var bar = $nowPlaying.querySelector('.np-prog i');
+      if (bar) bar.style.width = (active.frac * 100).toFixed(1) + '%';
+    }
+  }
+
+  // ── News ──
+  var newsItems = [];
+  var newsScrollPos = 0;
+  var newsAutoTimer = null;
+  var storyDetailOpen = false;
+  var storyScrollTimer = null;
+
+  var SRC_NAMES = { SCI: 'Phys.org', TECH: 'TechXplore', MED: 'MedicalXpress', NBC: 'NBC News' };
+  var VID_BADGE_SVG = '<svg viewBox="0 0 22 22" xmlns="http://www.w3.org/2000/svg"><circle cx="11" cy="11" r="10" fill="rgba(255,255,255,0.16)" stroke="rgba(255,255,255,0.55)" stroke-width="1.2"/><path d="M9 7l6 4-6 4z" fill="#fff"/></svg>';
+  var HLS_JS_URL = 'https://cdnjs.cloudflare.com/ajax/libs/hls.js/1.5.20/hls.min.js';
+  var storyHls = null;
+  var storyVideoTimer = null;
+  var storyVideoGen = 0;
+  var hlsJsLoading = false;
+  var hlsJsWaiters = [];
+
+  function timeAgo(ts) {
+    if (!ts) return '';
+    var diff = Math.floor(Date.now() / 1000) - ts;
+    if (diff < 60) return 'now';
+    if (diff < 3600) return Math.floor(diff / 60) + 'm';
+    if (diff < 86400) return Math.floor(diff / 3600) + 'h';
+    return Math.floor(diff / 86400) + 'd';
+  }
+
+  function renderNews() {
+    if (newsItems.length === 0) {
+      if (!$newsEmpty.parentNode) $newsScroll.appendChild($newsEmpty);
+      $newsEmpty.className = 'news-empty error';
+      $newsEmpty.querySelector('.ne-text').textContent = 'No headlines right now.';
+      $newsEmpty.style.display = 'flex';
+      return;
+    }
+    $newsEmpty.style.display = 'none';
+
+    var SRC_SVGS = {
+      NEWS: '<svg viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg"><circle cx="10" cy="10" r="10" fill="#B84A3E"/><text x="10" y="14.2" text-anchor="middle" fill="#fff" font-family="Roboto,Arial,sans-serif" font-size="11.5" font-weight="700">B</text></svg>',
+      SCI: '<svg viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg"><circle cx="10" cy="10" r="10" fill="#2F78B7"/><text x="10" y="14.2" text-anchor="middle" fill="#fff" font-family="Roboto,Arial,sans-serif" font-size="11.5" font-weight="700">P</text></svg>',
+      TECH: '<svg viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg"><circle cx="10" cy="10" r="10" fill="#6A4FA3"/><text x="10" y="14.2" text-anchor="middle" fill="#fff" font-family="Roboto,Arial,sans-serif" font-size="11.5" font-weight="700">T</text></svg>',
+      MED: '<svg viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg"><circle cx="10" cy="10" r="10" fill="#2E8B62"/><text x="10" y="14.2" text-anchor="middle" fill="#fff" font-family="Roboto,Arial,sans-serif" font-size="11.5" font-weight="700">M</text></svg>',
+      NBC: '<svg viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg"><circle cx="10" cy="10" r="10" fill="#3A4796"/><text x="10" y="14.2" text-anchor="middle" fill="#fff" font-family="Roboto,Arial,sans-serif" font-size="11.5" font-weight="700">N</text></svg>',
+    };
+    var html = '';
+    for (var i = 0; i < newsItems.length; i++) {
+      var item = newsItems[i];
+      var svg = SRC_SVGS[item.tag] || SRC_SVGS['NEWS'];
+      html += '<div class="news-item" tabindex="0" role="button" data-idx="' + i + '">'
+        + '<span class="src-icon">' + svg + '</span>'
+        + '<span class="headline">' + escapeHtml(item.title) + '</span>'
+        + (item.video && item.video.url ? '<span class="vid-badge">' + VID_BADGE_SVG + '</span>' : '')
+        + '</div>';
+    }
+    $newsScroll.innerHTML = html;
+
+    var items = $newsScroll.querySelectorAll('.news-item');
+    for (var j = 0; j < items.length; j++) {
+      items[j].addEventListener('click', function() {
+        var idx = parseInt(this.getAttribute('data-idx'), 10);
+        if (!isNaN(idx) && newsItems[idx]) showStoryDetail(newsItems[idx]);
+      });
+    }
+  }
+
+  function escapeHtml(s) {
+    var d = document.createElement('div');
+    d.textContent = s;
+    return d.innerHTML;
+  }
+
+  function escapeAttr(s) {
+    return escapeHtml(s).replace(/"/g, '&quot;');
+  }
+
+  function fetchNews() {
+    var xhr = new XMLHttpRequest();
+    xhr.open('GET', NEWS_URL + '?_=' + Date.now(), true);
+    xhr.timeout = 10000;
+    xhr.onload = function() {
+      if (xhr.status === 200) {
+        try {
+          var data = JSON.parse(xhr.responseText);
+          newsItems = data.items || [];
+          renderNews();
+          if (data.updated) {
+            var d = new Date(data.updated * 1000);
+            var hh = d.getHours();
+            var mm = String(d.getMinutes()).padStart(2, '0');
+            var ap = hh >= 12 ? 'pm' : 'am';
+            hh = hh === 0 ? 12 : hh > 12 ? hh - 12 : hh;
+            $newsUpdated.textContent = 'Updated ' + hh + ':' + mm + ' ' + ap;
+          }
+          startAutoScroll();
+        } catch(e) {
+          console.error('News parse error:', e);
+        }
+      }
+    };
+    xhr.onerror = function() {
+      if (newsItems.length) return;
+      $newsEmpty.className = 'news-empty error';
+      $newsEmpty.querySelector('.ne-text').textContent = 'Headlines are unavailable. Trying again in 5 minutes.';
+    };
+    xhr.send();
+  }
+
+  function startAutoScroll() {
+    if (storyDetailOpen) return;
+    if (newsAutoTimer) clearInterval(newsAutoTimer);
+    var el = $newsScroll;
+    // One headline every 8 s, as a jump: no per-frame scrolling on the Echo. (The old 1 px
+    // per 80 ms loop also stuck at the bottom, because scrollTop is fractional at this zoom.)
+    newsAutoTimer = setInterval(function() {
+      var max = el.scrollHeight - el.clientHeight;
+      if (max <= 0) return;
+      if (el.scrollTop >= max - 2) { el.scrollTop = 0; return; }
+      var items = el.querySelectorAll('.news-item'), top = el.scrollTop + 2, next = max;
+      for (var i = 0; i < items.length; i++) {
+        if (items[i].offsetTop - 6 > top) { next = Math.min(items[i].offsetTop - 6, max); break; }
+      }
+      el.scrollTop = next;
+    }, 8000);
+  }
+
+  function pauseAutoScroll() {
+    if (newsAutoTimer) { clearInterval(newsAutoTimer); newsAutoTimer = null; }
+  }
+
+  function showStoryDetail(item) {
+    storyDetailOpen = true;
+    pauseAutoScroll();
+
+    var SRC_SVGS = {
+      NEWS: '<svg viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg"><circle cx="10" cy="10" r="10" fill="#B84A3E"/><text x="10" y="14.2" text-anchor="middle" fill="#fff" font-family="Roboto,Arial,sans-serif" font-size="11.5" font-weight="700">B</text></svg>',
+      SCI: '<svg viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg"><circle cx="10" cy="10" r="10" fill="#2F78B7"/><text x="10" y="14.2" text-anchor="middle" fill="#fff" font-family="Roboto,Arial,sans-serif" font-size="11.5" font-weight="700">P</text></svg>',
+      TECH: '<svg viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg"><circle cx="10" cy="10" r="10" fill="#6A4FA3"/><text x="10" y="14.2" text-anchor="middle" fill="#fff" font-family="Roboto,Arial,sans-serif" font-size="11.5" font-weight="700">T</text></svg>',
+      MED: '<svg viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg"><circle cx="10" cy="10" r="10" fill="#2E8B62"/><text x="10" y="14.2" text-anchor="middle" fill="#fff" font-family="Roboto,Arial,sans-serif" font-size="11.5" font-weight="700">M</text></svg>',
+      NBC: '<svg viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg"><circle cx="10" cy="10" r="10" fill="#3A4796"/><text x="10" y="14.2" text-anchor="middle" fill="#fff" font-family="Roboto,Arial,sans-serif" font-size="11.5" font-weight="700">N</text></svg>',
+    };
+    var svg = SRC_SVGS[item.tag] || SRC_SVGS['NEWS'];
+    var sourceName = SRC_NAMES[item.tag] || item.source || '';
+
+    var pubDate = '';
+    if (item.ts) {
+      var d = new Date(item.ts * 1000);
+      var months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+      var hh = d.getHours();
+      var mm = String(d.getMinutes()).padStart(2, '0');
+      var ap = hh >= 12 ? 'pm' : 'am';
+      hh = hh === 0 ? 12 : hh > 12 ? hh - 12 : hh;
+      pubDate = months[d.getMonth()] + ' ' + d.getDate() + ' at ' + hh + ':' + mm + ap;
+    }
+
+    var bodyText = item.body || item.desc || item.summary || 'No article text available.';
+    var bodyHtml = bodyText.split(/\n\n+/).map(function(p) {
+      return '<p>' + escapeHtml(p.trim()) + '</p>';
+    }).join('');
+
+    var textHtml = '<div class="sd-title">' + escapeHtml(item.title) + '</div>'
+      + (pubDate ? '<div class="sd-meta">' + escapeHtml(pubDate) + '</div>' : '')
+      + '<div class="sd-body">' + bodyHtml + '</div>';
+    var video = (item.video && item.video.url) ? item.video : null;
+
+    var $newsList = document.querySelector('.news-list');
+    var overlay = document.createElement('div');
+    overlay.className = 'story-detail';
+    overlay.innerHTML =
+      '<div class="sd-header">'
+        + '<div class="sd-source"><span class="src-icon">' + svg + '</span>'
+        + '<span class="sd-source-name">' + escapeHtml(sourceName) + '</span></div>'
+        + '<button class="sd-close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>Back</button>'
+      + '</div>'
+      + (video
+        ? '<div class="sd-main"><div class="sd-video"><div class="sd-video-frame">' + buildVideoHtml(video) + '</div></div>'
+          + '<div class="sd-text">' + textHtml + '</div></div>'
+        : textHtml);
+
+    $newsList.appendChild(overlay);
+    // Runs inside the tap handler, so play() still counts as a user gesture
+    if (video) startStoryVideo(overlay, video);
+
+    overlay.querySelector('.sd-close').addEventListener('click', function(e) {
+      e.stopPropagation();
+      hideStoryDetail();
+    });
+
+    // Auto-scroll the article body
+    var sdBody = overlay.querySelector('.sd-body');
+    if (sdBody && sdBody.scrollHeight > sdBody.clientHeight) {
+      sdBody.classList.add('auto-scrolling');
+      storyScrollTimer = setInterval(function() {
+        sdBody.scrollTop += 1;
+        if (sdBody.scrollTop >= sdBody.scrollHeight - sdBody.clientHeight) {
+          clearInterval(storyScrollTimer);
+          storyScrollTimer = null;
+        }
+      }, 60);
+    }
+  }
+
+  // ── Story video ──
+  function buildVideoHtml(v) {
+    if (v.type === 'youtube') {
+      return '<iframe src="' + escapeAttr(v.url + '?autoplay=1&mute=1&playsinline=1&rel=0') + '"'
+        + ' allow="autoplay; encrypted-media; fullscreen" allowfullscreen></iframe>';
+    }
+    return '<video controls playsinline preload="auto"'
+      + (v.poster ? ' poster="' + escapeAttr(v.poster) + '"' : '') + '></video>';
+  }
+
+  function loadHlsJs(cb) {
+    if (window.Hls) { cb(true); return; }
+    hlsJsWaiters.push(cb);
+    if (hlsJsLoading) return;
+    hlsJsLoading = true;
+    var done = function(ok) {
+      hlsJsLoading = false;
+      var w = hlsJsWaiters; hlsJsWaiters = [];
+      for (var i = 0; i < w.length; i++) w[i](ok);
+    };
+    var s = document.createElement('script');
+    s.src = HLS_JS_URL;
+    s.integrity = 'sha512-yQzohCknrQkYGB82MKUj2tk/XxXIH8jthzZpy89adgms47b9ydFW6UK2f3eEXIZm0pe3lbhrWfxZOHuIGHSJ0w==';   /* the browser refuses any other file */
+    s.crossOrigin = 'anonymous';
+    s.onload = function() { done(!!window.Hls); };
+    s.onerror = function() { done(false); };
+    document.head.appendChild(s);
+  }
+
+  function startStoryVideo(overlay, v) {
+    var wrap = overlay.querySelector('.sd-video');
+    var video = wrap ? wrap.querySelector('video') : null;
+    if (!video) return; // YouTube iframe plays itself
+    var gen = ++storyVideoGen;
+    var failed = false;
+
+    // Any failure: drop the player and leave the text card
+    function fail() {
+      if (failed || gen !== storyVideoGen) return;
+      failed = true;
+      destroyStoryVideo();
+      if (wrap.parentNode) wrap.parentNode.removeChild(wrap);
+    }
+    function tryPlay() {
+      var p = video.play();
+      if (p && p.catch) p.catch(function() {
+        // Autoplay with sound refused: retry muted (controls let you unmute)
+        video.muted = true;
+        var p2 = video.play();
+        if (p2 && p2.catch) p2.catch(function() {});
+      });
+    }
+
+    video.addEventListener('error', fail);
+    storyVideoTimer = setTimeout(function() {
+      if (video.readyState === 0) fail();
+    }, 20000);
+
+    var nativeHls = video.canPlayType('application/vnd.apple.mpegurl') || video.canPlayType('application/x-mpegURL');
+    if (v.type !== 'hls' || nativeHls) {
+      video.src = v.url;
+      tryPlay();
+      return;
+    }
+    loadHlsJs(function(ok) {
+      if (gen !== storyVideoGen) return;
+      if (!ok || !window.Hls.isSupported()) { fail(); return; }
+      storyHls = new window.Hls({ capLevelToPlayerSize: true, maxBufferLength: 20 });
+      storyHls.on(window.Hls.Events.ERROR, function(evt, data) {
+        if (data && data.fatal) fail();
+      });
+      storyHls.on(window.Hls.Events.MANIFEST_PARSED, tryPlay);
+      storyHls.loadSource(v.url);
+      storyHls.attachMedia(video);
+    });
+  }
+
+  function destroyStoryVideo() {
+    if (storyVideoTimer) { clearTimeout(storyVideoTimer); storyVideoTimer = null; }
+    if (storyHls) { try { storyHls.destroy(); } catch(e) {} storyHls = null; }
+    var v = document.querySelector('.story-detail video');
+    if (v) {
+      try { v.pause(); v.removeAttribute('src'); v.load(); } catch(e) {}
+    }
+    var f = document.querySelector('.story-detail .sd-video iframe');
+    if (f) f.src = 'about:blank';
+  }
+
+  function hideStoryDetail() {
+    storyDetailOpen = false;
+    if (storyScrollTimer) { clearInterval(storyScrollTimer); storyScrollTimer = null; }
+    storyVideoGen++;
+    destroyStoryVideo();
+    var overlay = document.querySelector('.story-detail');
+    if (overlay) overlay.parentNode.removeChild(overlay);
+    startAutoScroll();
+  }
+
+  // ── Full render ──
+  function renderAll() {
+    updateClock();
+    applyTheme();
+    updateWeather();
+    updateIndoor();
+    updateSunTimes();
+    updateNowPlaying();
+  }
+
+  // ── State polling (replaces the HA websocket) ──
+  function poll() {
+    if (pollBusy) return;
+    pollBusy = true;
+    var xhr = new XMLHttpRequest();
+    xhr.open('GET', DASH_URL + '?_=' + Date.now(), true);
+    xhr.timeout = 10000;
+    xhr.onload = function() {
+      pollBusy = false;
+      if (xhr.status !== 200) { $connDot.classList.add('disconnected'); return; }
+      try {
+        var list = JSON.parse(xhr.responseText);
+        var next = {};
+        list.forEach(function(entity) { next[entity.entity_id] = entity; });
+        states = next;
+        $connDot.classList.remove('disconnected');
+        renderAll();
+      } catch (e) {
+        $connDot.classList.add('disconnected');
+      }
+    };
+    xhr.onerror = xhr.ontimeout = function() {
+      pollBusy = false;
+      $connDot.classList.add('disconnected');
+    };
+    xhr.send();
+  }
+
+  function startPolling() {
+    if (pollTimer) clearInterval(pollTimer);
+    poll();
+    pollTimer = setInterval(poll, POLL_MS);
+  }
+
+  // ── Household notes (bridge GET /api/notes; Done = POST /api/notes_done) ──
+  var notesShown = '';
+  function renderNotes(list) {
+    var key = JSON.stringify(list);
+    if (key === notesShown) return;
+    notesShown = key;
+    var card = document.getElementById('notes-card');
+    card.textContent = '';
+    list.forEach(function(note) {
+      var row = document.createElement('div');
+      row.className = 'note-row';
+      var text = document.createElement('div');
+      text.className = 'note-text';
+      text.textContent = note.text;
+      var done = document.createElement('button');
+      done.className = 'note-done';
+      done.textContent = 'Done';
+      done.onclick = function() {
+        var x = new XMLHttpRequest();
+        x.open('POST', NP_BRIDGE + 'api/notes_done', true);
+        x.setRequestHeader('Content-Type', 'application/json');
+        x.onload = function() { if (x.status === 200) renderNotes(JSON.parse(x.responseText).notes); };
+        x.send(JSON.stringify({ id: note.id }));
+      };
+      row.appendChild(text);
+      row.appendChild(done);
+      card.appendChild(row);
+    });
+    card.className = list.length ? 'notes-card on' : 'notes-card';
+    document.querySelector('.news-card').style.visibility = list.length ? 'hidden' : '';
+  }
+  function pollNotes() {
+    var x = new XMLHttpRequest();
+    x.open('GET', NP_BRIDGE + 'api/notes?_=' + Date.now(), true);
+    x.timeout = 4000;
+    x.onload = function() { if (x.status === 200) renderNotes(JSON.parse(x.responseText).notes); };
+    x.send();
+  }
+
+  // ── Init ──
+  pollNotes();
+  setInterval(pollNotes, 3000);
+  updateClock();
+  setInterval(updateClock, 1000);
+  startPolling();
+  pollSpotify();
+  fetchNews();
+  setInterval(fetchNews, 300000);
+  setInterval(renderAll, 60000);
+
+  document.addEventListener('visibilitychange', function() {
+    if (!document.hidden) poll();
+  });
+
+})();
+</script>
+<script src="voice-overlay.js?v=11" data-tap="1"></script>
+</body>
+</html>

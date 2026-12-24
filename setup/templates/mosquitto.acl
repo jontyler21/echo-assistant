@@ -1,0 +1,4 @@
+user echoshow
+topic readwrite @ECHO_WALLPANEL_TOPIC@/#
+topic readwrite homeassistant/+/echoshow5/#
+topic read homeassistant/status

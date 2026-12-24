@@ -1,0 +1,13 @@
+[Unit]
+Description=Echo assistant: camera clips, alerts and privacy mode (127.0.0.1:5191)
+
+[Service]
+EnvironmentFile=@CONF@/echo.env
+Environment=PYTHONUNBUFFERED=1
+ExecStart=/usr/bin/python3 -I @ROOT@/dog-camera/dog_camera.py
+MemoryMax=300M
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=default.target

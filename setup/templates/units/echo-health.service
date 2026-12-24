@@ -1,0 +1,7 @@
+[Unit]
+Description=Echo assistant: health check, with a phone alert when something fails
+
+[Service]
+Type=oneshot
+EnvironmentFile=@CONF@/echo.env
+ExecStart=/usr/bin/python3 -I @ROOT@/echo-ops/health_alert.py

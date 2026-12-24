@@ -1,0 +1,41 @@
+{
+ "filters": [
+  {
+   "type": "hpf",
+   "f": 100,
+   "q": 0.707
+  },
+  {
+   "type": "peak",
+   "f": 154,
+   "q": 2.6,
+   "g": -6.0
+  },
+  {
+   "type": "peak",
+   "f": 151,
+   "q": 2.36,
+   "g": -6.0
+  },
+  {
+   "type": "peak",
+   "f": 191,
+   "q": 1.98,
+   "g": -6.0
+  },
+  {
+   "type": "peak",
+   "f": 2046,
+   "q": 1.4,
+   "g": 3.0
+  },
+  {
+   "type": "peak",
+   "f": 1438,
+   "q": 4.0,
+   "g": -3.8
+  }
+ ],
+ "note": "Equaliser for the Echo Show 5's small speaker (ECHO_PREEQ), designed from a measured sweep at music volume 6.",
+ "gain_db": 0.0
+}
