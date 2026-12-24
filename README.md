@@ -4,6 +4,12 @@ A voice assistant for an Echo Show 5 that no longer runs Amazon's software. A Li
 microphones, understands what you say, does it, and answers through the Echo's speaker. The screen shows a clock, weather, news, music,
 timers and recipes. Speech recognition and the voice run on your computer.
 
+**You unlock the Echo first, with somebody else's project.** This repository does not contain the unlock and does not run it. [docs/echo.md](docs/echo.md)
+says what to know beforehand and links to the people who made it. After that, the installer here sets up the computer's side, Home Assistant included.
+
+**What you get** is an Echo that works with Home Assistant as a screen and as a device it can control, and that passes your spoken commands on to it. It is
+**not** a voice satellite of Home Assistant's own Assist: it does not appear there as one, and the listening is done by this project's own program.
+
 ## Read this before you start
 
 - **It can ruin the Echo.** Replacing Amazon's software is unofficial. It can leave the device unusable for good, it ends the warranty, it erases
@@ -11,8 +17,8 @@ timers and recipes. Speech recognition and the voice run on your computer.
 - **It has been tested in one home only.** It is made from a system that runs there every day.
   - Tried in an isolated test setup with a stand-in for the Echo and computer-made speech: installing, upgrading, restarting, a changed Echo address,
     uninstalling, and spoken commands for timers, lists and notes.
-  - **Not tried:** a complete installation by somebody else on a second computer with a second Echo, any Linux other than the Arch-based one it runs on, and the TV,
-    camera and phone parts with other people's devices. The unlocking steps belong to other projects and were not tested here.
+  - **Not tried:** a complete installation by somebody else on a second computer with a second Echo, any Linux not in the table under
+    [Tested on](#tested-on), and the TV, camera and phone parts with other people's devices. The unlocking steps belong to other projects and were not tested here.
 - **Source-available, noncommercial, no modifications.** You may read it and use it at home as it is. You may not use it commercially, change it, or pass it
   on. The terms are the [PolyForm Strict License 1.0.0](LICENSE); see [Licence](#licence) below.
 - **The "Hey Jarvis" wake word model is for non-commercial use only** (CC BY-NC-SA 4.0, from openWakeWord). It is downloaded at setup, not included. See
@@ -35,6 +41,19 @@ timers and recipes. Speech recognition and the voice run on your computer.
 - An x86-64 Linux computer that is always on, with systemd, Docker, and about 4 GB of memory and 6 GB of disk to spare. No graphics card is needed
   unless you want a local model for open questions.
 - Both on the same network, with fixed addresses if your router allows it.
+
+### Tested on
+
+| | Ubuntu 26.04.1 LTS | Debian 13.8 | Arch Linux (December 2026) |
+|---|---|---|---|
+| The installer from `init` to `doctor`, restart of the computer, upgrade, uninstall, installing again | yes | yes | yes |
+| Spoken commands (time, timer, list), the voice, Home Assistant commands | yes | yes | yes |
+| Offline tests | yes | yes | yes |
+| A real Echo with its apps, MQTT set up inside Home Assistant (install guide, step 5), a real network, daily use | **no** | **no** | on one Arch-based computer |
+| Phone page, camera, TV, Claude, local model | **no** | **no** | on one Arch-based computer |
+
+"Yes" means: on 2026-12-24, in a new virtual machine made from the official image, with a stand-in for the Echo and computer-made speech. Other Linux systems
+and other versions may work; nobody has tried. Systems made from these three get the same advice from the installer.
 
 ## Set it up
 
@@ -94,8 +113,8 @@ If something does not work: [docs/troubleshooting.md](docs/troubleshooting.md).
 
 ## Tests
 
-`bash run-tests.sh` runs every offline test in a sandbox without network. It needs bubblewrap, ImageMagick, and Python 3.14 with numpy, Pillow, aiohttp
-and PyYAML. `tests/test_leak_real_cli.py` asks the real Claude program 28 times to read files it must not read; run it by hand after each Claude Code update.
+`bash run-tests.sh` runs every offline test in a sandbox without network. It needs bubblewrap, ImageMagick, and Python 3.13 or newer with numpy, Pillow,
+aiohttp and PyYAML (Ubuntu and Debian: `python3-numpy python3-pil python3-aiohttp python3-yaml`). `tests/test_leak_real_cli.py` asks the real Claude program 28 times to read files it must not read; run it by hand after each Claude Code update.
 
 ## Licence
 

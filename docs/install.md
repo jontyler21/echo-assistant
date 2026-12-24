@@ -4,16 +4,45 @@ Do [echo.md](echo.md) first. The addresses here are examples: 10.0.0.5 is the co
 
 ## 1. Programs on the computer
 
-Docker with the compose plugin, adb, bubblewrap, curl, ffmpeg, ImageMagick, openssl, qrencode, speexdsp, uv, clang and lld. On Arch Linux:
+Docker with the compose plugin, adb, bubblewrap, curl, ffmpeg, ImageMagick, openssl, qrencode, speexdsp, uv, clang and lld.
+
+**Ubuntu 26.04**
+
+    sudo apt install docker.io docker-compose-v2 adb bubblewrap curl ffmpeg imagemagick openssl qrencode libspeexdsp1 clang lld pipx
+    pipx install uv
+    pipx ensurepath
+
+**Debian 13**
+
+    sudo apt install docker.io docker-cli docker-compose adb bubblewrap curl ffmpeg imagemagick openssl qrencode libspeexdsp1 clang lld pipx
+    pipx install uv
+    pipx ensurepath
+
+**Arch Linux**
 
     sudo pacman -S docker docker-compose android-tools bubblewrap curl ffmpeg imagemagick openssl qrencode speexdsp uv clang lld
+    sudo systemctl enable --now docker
 
-Your user must be able to run `docker` and `adb`. Services should start without you logging in:
+Ubuntu and Debian have no `uv` package; `pipx` gets it from its makers on PyPI, for your user only. `uv` later downloads its own Python 3.14 if your system has
+another one. Your system's Python stays as it is; it has to be 3.11 or newer. Docker's own packages from docker.com, its snap version and
+its rootless mode were not tried.
 
+**On all of them**, let your user use Docker, let the services start without you logging in, and restart the computer:
+
+    sudo usermod -aG docker "$USER"
     sudo loginctl enable-linger "$USER"
+    sudo reboot
+
+Being in the `docker` group is as good as being root on this computer. The restart matters: signing out and in again is not enough for the services.
 
 Use a firewall on the computer. Let the Echo's address in to TCP ports 8123, 8443 and 1884, and the devices you use Home Assistant from in to 8123.
 Without one, everybody on your network can reach Home Assistant's login page and the files of the Echo's pages, the last spoken reply included.
+Ubuntu's firewall, `ufw`, is off until you turn it on, and Debian comes without one. If `ufw` is on, the Echo needs this, with its own address:
+
+    sudo ufw allow from 10.0.0.9 to any port 8123,8443 proto tcp
+
+and the same for port 8123 from each device you use Home Assistant from. `ufw` has no say over 1884, because
+[Docker opens its published ports past it](https://docs.docker.com/engine/network/packet-filtering-firewalls/#docker-and-ufw). That port wants the password from step 7.
 
 Put this folder somewhere without spaces in its path. The services run from it.
 
@@ -25,6 +54,8 @@ Fill in `~/.config/echo-assistant/settings.toml`. Only the two addresses are req
 `secrets.env` next to it needs a Home Assistant token. If you have no Home Assistant yet, put 20 or more letters there for now and replace them in step 5.
 
     python3 setup/echo_setup.py check
+
+It also looks for the programs from step 1, and names the command for your system if something is missing. The installer never runs `sudo` itself.
 
 ## 3. Packages and models
 
@@ -60,6 +91,7 @@ it has none. The other containers use ports 1883, 1884, 8443, 10300 and 10400; s
 ## 6. The microphone program
 
     bash barge-in/spicap/build.sh
+    adb connect 10.0.0.9:5555
     adb -s 10.0.0.9:5555 shell mkdir -p /data/local/tmp/echo-mic
     adb -s 10.0.0.9:5555 push barge-in/spicap/spicap /data/local/tmp/echo-mic/spicap
     adb -s 10.0.0.9:5555 push barge-in/spicap/spicap /data/local/tmp/echo-mic/spicap2

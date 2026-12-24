@@ -15,6 +15,10 @@ install can be run again any time: it writes only what changed, never touches a 
 kept as FILE.before-echo-assistant), and stops before writing anything when the settings are wrong."""
 from __future__ import annotations
 
+import sys
+if sys.version_info < (3, 11):
+    raise SystemExit("echo_setup: Python 3.11 or newer is needed; this one is " + sys.version.split()[0])
+
 import argparse
 import base64
 import hashlib
@@ -26,7 +30,6 @@ import secrets
 import shutil
 import stat
 import subprocess
-import sys
 import tempfile
 import time
 import tomllib
@@ -35,6 +38,9 @@ import zoneinfo
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "setup"))        # the services run this file with -I, which leaves its own folder out
+import prerequisites
+
 CONF = Path(os.environ.get("ECHO_ASSISTANT_CONF") or "~/.config/echo-assistant").expanduser()
 UNITS = Path(os.environ.get("ECHO_ASSISTANT_UNITS") or "~/.config/systemd/user").expanduser()
 TEMPLATES = ROOT / "setup" / "templates"
@@ -363,15 +369,16 @@ def checked(programs=True):
     cfg, bad = load()
     token = secret_token(bad)
     if programs:
-        need = {"adb": "android-tools", "docker": "docker", "openssl": "openssl", "ffmpeg": "ffmpeg", "bwrap": "bubblewrap"}
-        if cfg["claude"].get("enabled") is True:
-            need[expand(str(cfg["claude"]["program"]))] = "Claude Code"
-        bad += [f"the program {p} is missing (package {pkg})" for p, pkg in need.items() if not shutil.which(p)]
+        bad += prerequisites.missing_programs()
+        if cfg["claude"].get("enabled") is True and not shutil.which(claude := expand(str(cfg["claude"]["program"]))):
+            bad.append(f"the program {claude} is missing (Claude Code)")
     return cfg, token, bad
 
 
 def cmd_check(a):
     _cfg, _token, bad = checked(programs=not a.quiet)
+    if not a.quiet:
+        bad += prerequisites.missing_uv() + prerequisites.docker_problems()
     for b in bad:
         print("problem:", b, file=sys.stderr)
     if bad:
@@ -459,6 +466,8 @@ def cmd_install(a):
             print("- pages: " + ("nginx reloaded" if r.returncode == 0 else "nginx is not running yet"))
     else:
         print(f"- services:    systemctl --user enable --now {' '.join(on)}")
+    if not prerequisites.lingering():
+        print('- to start the services without logging in:  sudo loginctl enable-linger "$USER"')
     if any(p.name == "echo_assistant.yaml" for _w, p in todo):
         print("- Home Assistant: restart it if it is running (Settings, System, the power button)")
     print("- then:        python3 setup/echo_setup.py doctor")
@@ -585,8 +594,8 @@ def cmd_models(_a):
 
 def cmd_venvs(_a):
     cfg, _bad = load()
-    if not shutil.which("uv"):
-        raise Problem("the program uv is missing (package uv, or https://docs.astral.sh/uv/)")
+    if bad := prerequisites.missing_uv():
+        raise Problem(bad[0])
     root = Path(expand(cfg["host"]["data_dir"])) / "venvs"
     req = ROOT / "setup" / "requirements"
     want = {"main": req / "main.lock", "tts": req / "tts.lock"}
