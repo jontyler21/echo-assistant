@@ -244,7 +244,7 @@ class Downloads(Base):
         self.assertEqual([p for p in self.d.glob("x.bin*")], [])
 
     def test_every_model_is_pinned(self):
-        for *_x, want, size, url in self.m.MODELS + [(None, None, self.m.TAR[1], self.m.TAR[2], self.m.TAR[0])]:
+        for *_x, want, size, url in self.m.MODELS:
             self.assertRegex(want, r"^[0-9a-f]{64}$"); self.assertTrue(url.startswith("https://"))
 
 

@@ -27,7 +27,6 @@ import shutil
 import stat
 import subprocess
 import sys
-import tarfile
 import tempfile
 import time
 import tomllib
@@ -540,9 +539,12 @@ MODELS = [   # (folder under models/, file, sha256, bytes, address)
     ("tts/kokoro", "voices-v1.0.bin", "bca610b8308e8d99f32e6fe4197e7ec01679264efed0cac9140fe9c29f1fbf7d", 28214398, "https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/voices-v1.0.bin"),
     ("yamnet", "yamnet.tflite", "4d8b4a53282dc83ef04e3e7dbc4fbc98082e34e44ed798e16c3a0cdd4c584faf", 4126810, "https://storage.googleapis.com/mediapipe-models/audio_classifier/yamnet/float32/1/yamnet.tflite"),
 ]
-TAR = ("https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/" + WHISPER + ".tar.bz2", "6fc4426b54aa549a0019b8a75b8dea59164e71790a37ac56a045ad57f915f714", 482440461)
-SPEECH = {"encoder.int8.onnx": "92a10bd9c23936ea0566c29f963bc57c2a5df4261b6a8921c39abea66557ca8b", "decoder.int8.onnx": "4d097bae3bac5c96018d5293ba39f1b657296102b142affda40378f38b020f41",
-          "joiner.int8.onnx": "77a29f3e5ac7d37074e0af465391b80f314015d5b97f0f90c6c7767f1d56f428", "tokens.txt": None}
+SPEECH = "https://huggingface.co/csukuangfj/" + WHISPER + "/resolve/84b478d541cdbf0c296a7ab5f1e20a6f8f998114/"      # one fixed commit: the project replaces its release archives in place
+MODELS += [("whisper/" + WHISPER, name, want, size, SPEECH + name) for name, want, size in (
+    ("encoder.int8.onnx", "92a10bd9c23936ea0566c29f963bc57c2a5df4261b6a8921c39abea66557ca8b", 652282309),
+    ("decoder.int8.onnx", "4d097bae3bac5c96018d5293ba39f1b657296102b142affda40378f38b020f41", 7257753),
+    ("joiner.int8.onnx", "77a29f3e5ac7d37074e0af465391b80f314015d5b97f0f90c6c7767f1d56f428", 1739080),
+    ("tokens.txt", "ec182b70dd42113aff6c5372c75cac58c952443eb22322f57bbd7f53977d497d", 9384))]
 
 
 def file_digest(p):
@@ -579,25 +581,6 @@ def cmd_models(_a):
             print(f"ok       {p}")
         else:
             download(url, p, want, size)
-    speech = root / "whisper" / WHISPER
-    if all((speech / n).exists() and (not d or file_digest(speech / n) == d) for n, d in SPEECH.items()):
-        print(f"ok       {speech}")
-        return
-    speech.mkdir(parents=True, exist_ok=True)
-    tar = root / "speech.tar.bz2"
-    download(TAR[0], tar, TAR[1], TAR[2])
-    with tarfile.open(tar) as t:                    # only the four files we know, by our own names
-        for n, d in SPEECH.items():
-            src = t.extractfile(f"{WHISPER}/{n}")
-            if src is None:
-                raise Problem(f"{n} is missing from the archive")
-            with open(speech / (n + ".part"), "wb") as f:
-                shutil.copyfileobj(src, f, 1 << 20)
-            if d and file_digest(speech / (n + ".part")) != d:
-                raise Problem(f"{n} in the archive does not have the expected checksum")
-            os.replace(speech / (n + ".part"), speech / n)
-    tar.unlink()
-    print(f"ok       {speech}")
 
 
 def cmd_venvs(_a):

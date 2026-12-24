@@ -25,7 +25,7 @@ These are separate programs and files that your computer fetches from their publ
 
 | What | From | Licence | Checked by |
 |---|---|---|---|
-| Parakeet TDT 0.6B v2 by NVIDIA (speech to text, 482 MB) | the k2-fsa/sherpa-onnx releases on GitHub | CC BY 4.0 | checksum in `setup/echo_setup.py` |
+| Parakeet TDT 0.6B v2 by NVIDIA (speech to text, 661 MB) | the sherpa-onnx maintainer's Hugging Face repository (csukuangfj), one fixed commit | CC BY 4.0 | checksum in `setup/echo_setup.py` |
 | Kokoro 1.0 voice by hexgrad (354 MB) | the thewh1teagle/kokoro-onnx releases on GitHub | Apache 2.0 | checksum in `setup/echo_setup.py` |
 | YAMNet by Google (sound classes, 4 MB) | Google's MediaPipe model storage | Apache 2.0 | checksum in `setup/echo_setup.py` |
 | `hey_jarvis` wake word, from openWakeWord by David Scripka | inside the `rhasspy/wyoming-openwakeword` image | **CC BY-NC-SA 4.0: not for commercial use** | image digest |
