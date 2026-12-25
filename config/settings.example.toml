@@ -31,8 +31,9 @@ spotify_device = "Echo Show 5"   # the Echo's name in Spotify Connect
 
 keep_heard_text = false          # true = keep what was said, to find mistakes: 90 days in ~/.local/state/echo-listener/heard.jsonl, and in the service log
 
-[local_model]                    # an OpenAI-compatible server on this computer (llama.cpp, vLLM, ...) with tool calling
+[local_model]                    # decides what you want; filled in by: python3 setup/echo_setup.py model
 enabled = false                  # false = fixed phrases, Home Assistant and (if on) Claude only
+server = "own"                   # "builtin" = the one that command sets up; "own" = your OpenAI-compatible server with tool calling, on this computer
 port = 8080
 model = ""                       # the model name the server reports
 

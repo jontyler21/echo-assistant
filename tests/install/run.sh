@@ -2,7 +2,7 @@
 # Install the whole assistant on a clean Linux, with a stand-in for the Echo, and use it: bash tests/install/run.sh ubuntu|debian|arch
 #
 # "The computer" is a container with systemd and the packages that docs/install.md names, and nothing else. "The Echo" is a second one with its own address.
-# Needs Docker, root rights in it, about 12 GB of disk and the free ports 1883, 1884, 5100, 8123, 8443, 10201, 10300 and 10400 on this machine,
+# Needs Docker, root rights in it, about 20 GB of disk and the free ports 1883, 1884, 5100, 8123, 8443, 10201, 10300 and 10400 on this machine,
 # so do not run it on the computer where your own assistant lives. ECHO_TEST_CACHE=FOLDER keeps the models between runs.
 # ECHO_TEST_DOCKER_ARGS adds arguments to the computer's `docker run`, such as the address of a proxy.
 set -euo pipefail

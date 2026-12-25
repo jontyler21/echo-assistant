@@ -84,6 +84,11 @@ class Ports(Base):
         self.assertLessEqual(opened, listed | {8123}, "a new port is missing in readiness.ports")
         self.assertTrue({1883, 1884, 8443, 10300, 10400, 5100, 10201} <= opened, opened)
 
+    def test_the_local_model_has_a_port_only_when_the_package_runs_it(self):
+        def mine(**more):
+            return [p for _n, h, p, o in R.ports("10.0.0.5", False, False, False, **more) if (h, o) == ("127.0.0.1", "echo-model.service")]
+        self.assertEqual((mine(), mine(model=8081)), ([], [8081]))
+
     def test_check_names_the_problems_and_install_only_warns(self):
         self.fake("ip", "echo '2: lan0    inet 10.0.0.7/24 scope global lan0'")
         err = io.StringIO()

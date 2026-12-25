@@ -39,6 +39,15 @@ class Images(unittest.TestCase):
         self.assertIn("something else", self.problem({"manifests": []}, digest=D))
 
 
+class LocalModels(unittest.TestCase):
+    def test_a_model_that_was_replaced_is_noticed(self):
+        right = {m.source: (m.sha256, m.size) for m in C.local_model.MODELS}
+        with mock.patch.object(C.downloads, "fetch"), mock.patch.object(C, "published", right.get):
+            self.assertEqual([p for _n, p in C.local()], [None] * (1 + len(right)))
+        with mock.patch.object(C.downloads, "fetch"), mock.patch.object(C, "published", return_value=("0" * 64, 1)):
+            self.assertEqual([p is None for _n, p in C.local()], [True] + [False] * len(right))
+
+
 class Result(unittest.TestCase):
     def test_one_missing_file_makes_the_run_fail(self):
         with mock.patch.object(C, "web", lambda: iter([("a", None), ("b", "gone")])), mock.patch("builtins.print") as said:

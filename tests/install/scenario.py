@@ -270,6 +270,7 @@ def install():
     need("already in place" in setup("install"), "a second install changes nothing")
     pages()
     talk()
+    local_model()
 
 
 def pages():
@@ -298,6 +299,22 @@ def talk():
     since = time.time()
     answered("Search my vault for tires.", "vault", lambda: "vault:refused" in journal(int(since)), "it refuses")
     need("PLANTED-SECRET" not in journal(0), "nothing of the vault is in the log")
+
+
+def local_model():
+    step("a local model that suits this computer")
+    before = (CONF / "settings.toml").read_text()
+    need("fits" in setup("model", "--show") and (CONF / "settings.toml").read_text() == before, "looking changes nothing")
+    out = setup("model", "--yes")
+    print("\n".join("  | " + line for line in out.splitlines() if "download" not in line))
+    need("is set up" in out, "a model passes the test on this computer")
+    setup("install", "--start")
+    doctor()
+    port = int(re.search(r"^port = (\d+)", (CONF / "settings.toml").read_text().split("[local_model]")[1], re.M).group(1))
+    need(not reaches(GUEST, HOST, port) and not reaches(["docker", "exec", "echo-test-echo"], HOST, port), "neither the Echo nor another device reaches the model")
+    since = time.time()
+    answered("Set a timer for the rice for fifteen minutes and one for the eggs for seven minutes.", "two-timers", lambda: {900, 420} <= {t["total"] for t in timers()}, "both timers run")
+    need(re.search(r"brain: .*timer.* in \d+ ms", journal(int(since))), "the model decided it")
 
 
 def restarted():

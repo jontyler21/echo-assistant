@@ -27,13 +27,16 @@ These are separate programs and files that your computer fetches from their publ
 |---|---|---|---|
 | Parakeet TDT 0.6B v2 by NVIDIA (speech to text, 661 MB) | the sherpa-onnx maintainer's Hugging Face repository (csukuangfj), one fixed commit | CC BY 4.0 | checksum in `setup/echo_setup.py` |
 | Kokoro 1.0 voice by hexgrad (354 MB) | the thewh1teagle/kokoro-onnx releases on GitHub | Apache 2.0 | checksum in `setup/echo_setup.py` |
+| llama.cpp b13704 (runs the local model, 30 MB), only with `model` | the ggml-org/llama.cpp releases on GitHub | MIT | checksum in `setup/local_model.py`, the one GitHub shows for it |
+| Gemma 4 E2B by Google (local model, 3.3 GB), only if you accept it | Google's Hugging Face repository, one fixed commit | Apache 2.0 | checksum in `setup/local_model.py`, the one Hugging Face shows for it |
+| Nemotron 3.5 Bolt E4B by NVIDIA, made from Google's Gemma 4 (local model, 6.2 GB), only if you accept it | NVIDIA's Hugging Face repository, one fixed commit | OpenMDW 1.1; Gemma 4 is Apache 2.0 | checksum in `setup/local_model.py`, the one Hugging Face shows for it |
 | YAMNet by Google (sound classes, 4 MB) | Google's MediaPipe model storage | Apache 2.0 | checksum in `setup/echo_setup.py` |
 | `hey_jarvis` wake word, from openWakeWord by David Scripka | inside the `rhasspy/wyoming-openwakeword` image | **CC BY-NC-SA 4.0: not for commercial use** | image digest |
 | hls.js 1.5.20 (plays news videos on the Echo's page) | cdnjs.cloudflare.com, when a video is opened | Apache 2.0 | checksum in `web/dashboard.html` |
 | Python packages | PyPI | each package's own. phonemizer and espeak-ng, which the voice uses, are GPL 3.0 | the `.lock` files, with hashes |
 | Containers | Docker Hub and GitHub's registry | each project's own | digests in `setup/templates/compose.yaml` |
 
-None of these publishers gives a checksum for its model files, so the checksums here were taken from the official downloads on 2026-12-23. They
+The publishers of the speech, voice and sound models give no checksum for these files, so those checksums were taken from the official downloads on 2026-12-23. They
 show that a file has not changed since then, not who made it.
 
 ## What this means for you

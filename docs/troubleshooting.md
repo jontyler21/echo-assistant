@@ -20,6 +20,7 @@ Start with `python3 setup/echo_setup.py doctor`. Each line that says FAIL names 
 | weather or room temperature is empty | the token, or the entity names in the settings |
 | nginx does not start | the computer does not have the address in `lan_ip`, or something else uses port 8443 |
 | volume or screen brightness by voice fails | the Home Assistant app on the Echo is signed out, or its device name is not "Echo Show 5" |
+| the local model is not used, or the first answers after a start come from fixed phrases | it reads its instructions first, up to a few minutes without a graphics card: `journalctl --user -u echo-model -n 30`. If it stays slow, `python3 setup/echo_setup.py model --test` shows how it does |
 | it answers people who did not talk to it | it leaves most nearby talk alone, but not all. Say "never mind", lower `followup_seconds`, or set `conversation = false` |
 
 Restarting the Echo is safe. The connection and the firewall rules come back by themselves within about a minute and a half.

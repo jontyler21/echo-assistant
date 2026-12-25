@@ -12,13 +12,14 @@ PROJECT = "echo-assistant"          # the name in setup/templates/compose.yaml
 INSTALL_BYTES = 6 * 10 ** 9         # models, packages and container images
 
 
-def ports(lan_ip, home_assistant, phone, camera):
+def ports(lan_ip, home_assistant, phone, camera, model=None):
     """(what it is for, address, port, the container or service that opens it)"""
     out = [("speech to text", "127.0.0.1", 10300, "whisper"), ("wake word", "127.0.0.1", 10400, "openwakeword"), ("MQTT on this computer", "127.0.0.1", 1883, "mosquitto"),
            ("the Echo's MQTT", lan_ip, 1884, "mosquitto"), ("the Echo's pages", "127.0.0.1", 8443, "nginx"), ("the Echo's pages", lan_ip, 8443, "nginx"),
            ("voice", "127.0.0.1", 10201, "echo-tts.service"), ("bridge", "127.0.0.1", 5100, "echo-bridge.service"), ("bridge", "127.0.0.1", 5101, "echo-bridge.service")]
     out += [("Home Assistant", "0.0.0.0", 8123, "homeassistant")] * home_assistant
     out += [("phone remote", "127.0.0.1", 5190, "echo-phone-remote.service")] * phone
+    out += [("local model", "127.0.0.1", model, "echo-model.service")] * (model is not None)
     return out + [("camera", "127.0.0.1", 5191, "echo-dog-camera.service")] * camera
 
 

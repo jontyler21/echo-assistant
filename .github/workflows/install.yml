@@ -25,7 +25,7 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/echo-models
-          key: models-${{ hashFiles('setup/echo_setup.py') }}
+          key: models-${{ hashFiles('setup/echo_setup.py', 'setup/local_model.py') }}
           restore-keys: models-
       - name: Install, talk to it, restart it, move the Echo, uninstall
         run: |

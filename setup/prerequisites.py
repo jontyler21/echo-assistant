@@ -1,6 +1,7 @@
 """Which Linux is this, and what does it still need? Used by echo_setup.py. Standard library only.
 
 Nothing here installs or changes anything: it only says which command to run."""
+import ctypes
 import os
 import shutil
 import subprocess
@@ -8,9 +9,9 @@ from pathlib import Path
 
 NAMES = {"arch": "Arch Linux", "debian": "Debian", "ubuntu": "Ubuntu"}
 INSTALL = {"arch": "sudo pacman -S --needed", "debian": "sudo apt install", "ubuntu": "sudo apt install"}
-APT = {"adb": "adb", "docker": "docker.io", "compose": "docker-compose-v2", "openssl": "openssl", "ffmpeg": "ffmpeg", "bwrap": "bubblewrap", "uv": "pipx"}
+APT = {"adb": "adb", "docker": "docker.io", "compose": "docker-compose-v2", "openssl": "openssl", "ffmpeg": "ffmpeg", "bwrap": "bubblewrap", "uv": "pipx", "vulkan": "libvulkan1"}
 PACKAGES = {        # what is needed: the package that has it
-    "arch": APT | {"adb": "android-tools", "docker": "docker", "compose": "docker-compose", "uv": "uv"},
+    "arch": APT | {"adb": "android-tools", "docker": "docker", "compose": "docker-compose", "uv": "uv", "vulkan": "vulkan-icd-loader"},
     "debian": APT | {"docker": "docker.io docker-cli", "compose": "docker-compose"},
     "ubuntu": APT,
 }
@@ -72,6 +73,24 @@ def docker_problems():
             "systemd-run", "--user", "--quiet", "--wait", "--collect", docker, "info").returncode:
         bad.append(f"you may use docker, but your background services may not yet; {RESTART}")
     return bad
+
+
+def vulkan_problem(pci=Path("/sys/bus/pci/devices")):
+    """'' or what an NVIDIA or AMD graphics card still needs before the local model can use it. Asked only while setting up that model."""
+    cards = []
+    for d in pci.glob("*"):
+        try:
+            if (d / "class").read_text().startswith("0x03") and (vendor := (d / "vendor").read_text().strip()) in ("0x10de", "0x1002"):
+                cards.append(vendor)
+        except OSError:
+            continue
+    if not cards:
+        return ""
+    try:
+        ctypes.CDLL("libvulkan.so.1")
+    except OSError:
+        return f"missing: the Vulkan library, which a graphics card needs here; {how_to_get(['vulkan'], distribution())}"
+    return ""
 
 
 def lingering():
