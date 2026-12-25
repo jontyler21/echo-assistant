@@ -21,7 +21,10 @@ if sys.version_info < (3, 11):
 
 import argparse
 import base64
+import contextlib
+import fcntl
 import hashlib
+import http.client
 import ipaddress
 import json
 import os
@@ -38,8 +41,12 @@ import zoneinfo
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(ROOT / "setup"))        # the services run this file with -I, which leaves its own folder out
-import prerequisites
+sys.path.insert(0, str(ROOT / "setup"))         # the services run this file with -I, which leaves its own folder out
+import downloads  # noqa: E402
+import prerequisites  # noqa: E402
+import probes  # noqa: E402
+import readiness  # noqa: E402
+from downloads import file_digest  # noqa: E402
 
 CONF = Path(os.environ.get("ECHO_ASSISTANT_CONF") or "~/.config/echo-assistant").expanduser()
 UNITS = Path(os.environ.get("ECHO_ASSISTANT_UNITS") or "~/.config/systemd/user").expanduser()
@@ -49,8 +56,15 @@ WHISPER = "sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8"
 PAGES = ("dashboard.html", "claude-dashboard.html", "cooking.html", "art.html", "agenda.html", "voice-overlay.js")
 
 
+PYTHON = "3.14"             # the one the locks in setup/requirements are made for
+
+
 class Problem(Exception):
     """Something to tell the user, without a traceback."""
+
+
+class Busy(Problem):
+    """Another copy of this program is at work."""
 
 
 # ------------------------------------------------------------------ settings
@@ -322,7 +336,7 @@ def read_manifest():
     except FileNotFoundError:
         return {}
     except ValueError:
-        raise Problem(f"{CONF / 'installed.json'} is damaged; it lists what was installed") from None
+        raise Problem(f"nothing was changed: {CONF / 'installed.json'}, the list of what was installed, is damaged. Delete it, then run: python3 setup/echo_setup.py install --replace") from None
 
 
 def write(path, content, mode):
@@ -332,6 +346,8 @@ def write(path, content, mode):
     try:
         with os.fdopen(fd, "wb") as f:
             f.write(content)
+            f.flush()
+            os.fsync(f.fileno())        # a power cut must not leave an empty file under the new name
         os.chmod(tmp, mode)
         os.replace(tmp, path)
     except BaseException:
@@ -339,12 +355,36 @@ def write(path, content, mode):
         raise
 
 
-def run(*cmd, **kw):
-    return subprocess.run([str(c) for c in cmd], text=True, capture_output=True, **kw)
+def run(*cmd, timeout=60, **kw):
+    """Never raises: a missing program is 127 and one that hangs is 124, as in a shell."""
+    cmd = [str(c) for c in cmd]
+    try:
+        return subprocess.run(cmd, text=True, capture_output=True, timeout=timeout, **kw)
+    except FileNotFoundError:
+        return subprocess.CompletedProcess(cmd, 127, "", f"the program {cmd[0]} is missing")
+    except subprocess.TimeoutExpired:
+        return subprocess.CompletedProcess(cmd, 124, "", f"{cmd[0]} did not answer within {timeout:g} seconds")
+
+
+@contextlib.contextmanager
+def one_at_a_time():
+    """The timer that follows the Echo runs install, too. The lock is on the settings folder itself and ends with this program."""
+    if not CONF.is_dir():
+        yield
+        return
+    fd = os.open(CONF, os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            raise Busy("another echo_setup.py is already running; try again when it is done") from None
+        yield
+    finally:
+        os.close(fd)
 
 
 def systemctl(*args):
-    r = run("systemctl", "--user", *args)
+    r = run("systemctl", "--user", *args, timeout=300)      # the voice service may take 90 seconds to start
     if r.returncode:
         raise Problem(f"systemctl {' '.join(args)}: {r.stderr.strip()[:300]}")
 
@@ -375,16 +415,28 @@ def checked(programs=True):
     return cfg, token, bad
 
 
+def machine_problems(cfg):
+    """What this computer lacks. Asked only when the settings are right."""
+    env = environment(cfg)
+    found = [readiness.processor_problem(), readiness.address_problem(env["ECHO_HOST_IP"])]
+    if not (Path(env["ECHO_DATA_DIR"]) / "models").exists():       # the first time only: later the space is already used
+        found.append(readiness.space_problem(env["ECHO_DATA_DIR"]))
+    return [p for p in found if p] + readiness.busy_ports(readiness.ports(env["ECHO_HOST_IP"], cfg["home_assistant"]["run_container"], cfg["phone_remote"]["enabled"], cfg["dog_camera"]["enabled"]))
+
+
 def cmd_check(a):
-    _cfg, _token, bad = checked(programs=not a.quiet)
+    cfg, _token, bad = checked(programs=not a.quiet)
     if not a.quiet:
-        bad += prerequisites.missing_uv() + prerequisites.docker_problems()
+        settings_right = not bad
+        bad += prerequisites.missing_uv() + prerequisites.docker_problems() + [p for p in [readiness.session_problem()] if p]
+        if settings_right:
+            bad += machine_problems(cfg)
     for b in bad:
         print("problem:", b, file=sys.stderr)
     if bad:
         raise SystemExit(2)
     if not a.quiet:
-        print("The settings are complete.")
+        print("The settings are complete, and this computer is ready.")
 
 
 def cmd_install(a):
@@ -423,9 +475,14 @@ def cmd_install(a):
         print(f"remove   {p}")
     if not todo and not gone:
         print("Everything is already in place.")
+    for p in machine_problems(cfg):
+        print(f"warning: {p}")
     if a.dry_run:
         print("Dry run: nothing was changed.")
         return
+    no_session = readiness.session_problem()
+    if no_session:
+        raise Problem(f"nothing was changed: {no_session}")
     CONF.mkdir(parents=True, mode=0o700, exist_ok=True)
     new = dict(old)
     for _what, p in todo:
@@ -442,9 +499,12 @@ def cmd_install(a):
         write(CONF / "installed.json", json.dumps(new, indent=1).encode(), 0o600)       # after each file: a stopped run can be finished or undone
     for p in gone:
         if p.name.endswith((".service", ".timer")):
-            run("systemctl", "--user", "disable", "--now", p.name)
+            systemctl("disable", "--now", p.name)
         if digest(p.read_bytes()) == old[str(p)]:
             p.unlink()
+            put_back(p)
+        else:
+            print(f"keep     {p} (changed since it was installed)")
         new.pop(str(p))
     for p, (content, _m) in wanted.items():
         new[str(p)] = digest(content)
@@ -473,6 +533,14 @@ def cmd_install(a):
     print("- then:        python3 setup/echo_setup.py doctor")
 
 
+def put_back(p):
+    """The file that --replace moved out of the way, if there was one."""
+    before = p.with_name(p.name + ".before-echo-assistant")
+    if before.exists() and not p.exists():
+        os.replace(before, p)
+        print(f"put back {p}")
+
+
 HA_FIRST = """default_config:
 homeassistant:
   packages: !include_dir_named packages
@@ -480,6 +548,10 @@ automation: !include automations.yaml
 script: !include scripts.yaml
 scene: !include scenes.yaml
 """
+
+
+def filled(p):
+    return p.exists() and p.stat().st_size > 0
 
 
 def one_time(cfg, data):
@@ -493,20 +565,19 @@ def one_time(cfg, data):
                 write(ha / name, text.encode(), 0o644)
         print(f"made     a first Home Assistant configuration in {ha}")
     pw, line = CONF / "mqtt-echo.pass", data / "mosquitto" / "config" / "passwd"
-    if not pw.exists() or not line.exists():
-        if not pw.exists():
+    if not filled(pw) or not filled(line):
+        if not filled(pw):
             write(pw, secrets.token_urlsafe(24).encode() + b"\n", 0o600)
         write(line, mqtt_password_line(pw.read_text().strip()).encode(), 0o600)
         print(f"made     the Echo's MQTT password: {pw} (enter it in WallPanel, see docs/install.md)")
     tls = data / "nginx" / "tls"
-    if not (tls / "cert.pem").exists():
-        old = os.umask(0o077)
-        try:
-            r = run("openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "3650", "-subj", "/CN=echo-assistant", "-keyout", tls / "key.pem", "-out", tls / "cert.pem")
-        finally:
-            os.umask(old)
-        if r.returncode:
-            raise Problem("openssl could not make the certificate: " + r.stderr.strip()[-200:])
+    if not filled(tls / "cert.pem") or not filled(tls / "key.pem"):
+        with tempfile.TemporaryDirectory(dir=tls) as t:             # mode 700; both files arrive complete or not at all
+            r = run("openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "3650", "-subj", "/CN=echo-assistant", "-keyout", f"{t}/key.pem", "-out", f"{t}/cert.pem")
+            if r.returncode:
+                raise Problem("openssl could not make the certificate: " + r.stderr.strip()[-200:])
+            for name in ("key.pem", "cert.pem"):
+                write(tls / name, Path(t, name).read_bytes(), 0o600)
         print("made     the certificate for the Echo's pages")
 
 
@@ -515,8 +586,10 @@ def cmd_uninstall(a):
     if not old:
         print("Nothing is installed.")
         return
-    units = [Path(p).name for p in old if p.endswith((".service", ".timer"))]
-    print("stop    ", " ".join(units))
+    # only those with a file: systemctl stops none of them when one name does not exist
+    units = [Path(p).name for p in old if p.endswith((".service", ".timer")) and Path(p).exists()]
+    if units:
+        print("stop    ", " ".join(units))
     kept = []
     for p in map(Path, old):
         if not p.exists():
@@ -530,14 +603,14 @@ def cmd_uninstall(a):
     if a.dry_run:
         print("Dry run: nothing was changed.")
         return
-    run("systemctl", "--user", "disable", "--now", *units)
+    if units:
+        r = run("systemctl", "--user", "disable", "--now", *units, timeout=300)
+        if r.returncode:                # without their files the services would run on, and nothing could stop them by name
+            raise Problem(f"nothing was changed: the services could not be stopped: {readiness.session_problem() or r.stderr.strip()[:300]}")
     for p in map(Path, old):
         if p.exists() and p not in kept:
             p.unlink()
-        before = p.with_name(p.name + ".before-echo-assistant")
-        if before.exists() and not p.exists():
-            os.replace(before, p)
-            print(f"put back {p}")
+        put_back(p)
     (CONF / "installed.json").unlink()
     run("systemctl", "--user", "daemon-reload")
     print(f"Done. Your settings ({CONF}), models, notes and Home Assistant's data are still there. Containers: docker compose -p echo-assistant down")
@@ -556,33 +629,26 @@ MODELS += [("whisper/" + WHISPER, name, want, size, SPEECH + name) for name, wan
     ("tokens.txt", "ec182b70dd42113aff6c5372c75cac58c952443eb22322f57bbd7f53977d497d", 9384))]
 
 
-def file_digest(p):
-    with open(p, "rb") as f:
-        return hashlib.file_digest(f, "sha256").hexdigest()
-
-
 def download(url, dest, want, size):
-    """https only, into a .part file; only a file with the right checksum gets its name."""
-    part = dest.with_name(dest.name + ".part")
-    print(f"download {url} ({size / 1e6:.0f} MB)", flush=True)
+    """url: one https address, or several that offer the same file."""
     try:
-        with urllib.request.urlopen(url, timeout=60) as r, open(part, "wb") as f:
-            if not r.url.startswith("https://"):
-                raise Problem(f"{url} led to an address without https")
-            shutil.copyfileobj(r, f, 1 << 20)
-    except OSError as e:
-        part.unlink(missing_ok=True)
-        raise Problem(f"the download failed: {e}") from None
-    got = file_digest(part)
-    if got != want:
-        part.unlink()
-        raise Problem(f"{url} does not have the expected checksum, so it was not kept.\n  expected {want}\n  got      {got}")
-    os.replace(part, dest)
+        downloads.fetch(url, dest, want, size, say=lambda text: print(text, flush=True))
+    except downloads.DownloadError as e:
+        raise Problem(str(e)) from None
+
+
+def data_folder():
+    """-> (settings, the data folder); the other settings may still be incomplete."""
+    cfg, bad = load()
+    wrong = [b for b in bad if b.startswith("[host] data_dir") or "enabled" in b.split(" must")[0]]
+    if wrong:
+        raise Problem("\n  ".join(wrong))
+    return cfg, Path(expand(cfg["host"]["data_dir"]))
 
 
 def cmd_models(_a):
-    cfg, _bad = load()
-    root = Path(expand(cfg["host"]["data_dir"])) / "models"
+    _cfg, data = data_folder()
+    root = data / "models"
     for folder, name, want, size, url in MODELS:
         p = root / folder / name
         p.parent.mkdir(parents=True, exist_ok=True)
@@ -592,11 +658,15 @@ def cmd_models(_a):
             download(url, p, want, size)
 
 
+def python_version(python):
+    return run(python, "-I", "-c", "import sys; print('%d.%d' % sys.version_info[:2])").stdout.strip()
+
+
 def cmd_venvs(_a):
-    cfg, _bad = load()
+    cfg, data = data_folder()
     if bad := prerequisites.missing_uv():
         raise Problem(bad[0])
-    root = Path(expand(cfg["host"]["data_dir"])) / "venvs"
+    root = data / "venvs"
     req = ROOT / "setup" / "requirements"
     want = {"main": req / "main.lock", "tts": req / "tts.lock"}
     if cfg["dog_camera"]["enabled"] and cfg["dog_camera"]["bark_alerts"]:
@@ -605,11 +675,16 @@ def cmd_venvs(_a):
         want["ocr"] = ROOT / "echo-listener" / "ocr-requirements.lock"
     for name, lock in want.items():
         print(f"packages {root / name}", flush=True)
-        if not (root / name / "bin" / "python").exists():
-            r = run("uv", "venv", "--quiet", "--python", "3.14", root / name)
+        if (root / name).is_symlink():
+            raise Problem(f"{root / name} is a link; it must be a folder of this installer's own")
+        if python_version(root / name / "bin" / "python") != PYTHON:       # not there, left half made, or its Python was removed or replaced
+            if (root / name).exists():
+                print(f"broken   {root / name}: making it again", flush=True)
+                shutil.rmtree(root / name)
+            r = run("uv", "venv", "--quiet", "--python", PYTHON, root / name, timeout=None)
             if r.returncode:
                 raise Problem("uv venv: " + r.stderr.strip()[-400:])
-        r = run("uv", "pip", "sync", "--quiet", "--python", root / name / "bin" / "python", "--require-hashes", "--only-binary", ":all:", lock)
+        r = run("uv", "pip", "sync", "--quiet", "--python", root / name / "bin" / "python", "--require-hashes", "--only-binary", ":all:", lock, timeout=None)
         if r.returncode:
             raise Problem("uv pip sync: " + r.stderr.strip()[-400:])
 
@@ -639,15 +714,19 @@ def cmd_doctor(_a):
     for u in units_wanted(cfg):
         if u.endswith(".timer") or u.replace(".service", ".timer") not in units_wanted(cfg):
             say(u, run("systemctl", "--user", "is-active", u).stdout.strip() == "active", f"journalctl --user -u {u} -n 30")
-    for name, port in (("speech to text", 10300), ("wake word", 10400), ("voice", 10201), ("bridge", 5100), ("Home Assistant", 8123), ("MQTT", 1883), ("pages (nginx)", 8443)):
+    for name, port, log in (("speech to text", 10300, "docker logs --tail 30 echo-assistant-whisper-1"), ("wake word", 10400, "docker logs --tail 30 echo-assistant-openwakeword-1"), ("voice", 10201, "journalctl --user -u echo-tts -n 30")):
+        say(f"{name} answers on port {port}", probes.wyoming("127.0.0.1", port), log)
+    say("MQTT answers on port 1883", probes.mqtt("127.0.0.1", 1883), "docker logs --tail 30 echo-assistant-mosquitto-1")
+    for name, port in (("bridge", 5100), ("Home Assistant", 8123), ("pages (nginx)", 8443)):
         say(f"{name} answers on port {port}", port_open("127.0.0.1", port))
     say("MQTT without a password stays on this computer", not port_open(env["ECHO_HOST_IP"], 1883), "port 1883 must not be open on the network")
-    say("the Echo's MQTT port is open", port_open(env["ECHO_HOST_IP"], 1884))
+    password = CONF / "mqtt-echo.pass"
+    say("the Echo's MQTT password is accepted on port 1884", password.exists() and probes.mqtt(env["ECHO_HOST_IP"], 1884, "echoshow", password.read_text().strip()), "docker logs --tail 30 echo-assistant-mosquitto-1")
     try:
         q = urllib.request.Request(env["ECHO_HA_URL"] + "/api/", headers={"Authorization": "Bearer " + token})
         with urllib.request.urlopen(q, timeout=5) as r:
             good = r.status == 200
-    except OSError:
+    except (OSError, http.client.HTTPException):
         good = False
     say("Home Assistant accepts the token", good, "make a new one and put it in secrets.env")
     up = run(*adb, "get-state").stdout.strip() == "device"
@@ -726,12 +805,33 @@ def main():
     a = ap.parse_args()
     if os.geteuid() == 0:
         raise Problem("run this as yourself, not as root")
-    a.func(a)
+    if a.cmd not in ("install", "uninstall", "models", "venvs", "find-echo") or getattr(a, "dry_run", False):
+        a.func(a)
+        return
+    try:
+        with one_at_a_time():
+            a.func(a)
+    except Busy as e:
+        if a.cmd != "find-echo":
+            raise
+        print(e)                    # the timer comes back in two minutes
+
+
+def guarded():
+    """-> the exit status. What goes wrong is one readable message, not a traceback."""
+    try:
+        main()
+        return 0
+    except Problem as e:
+        print(f"echo_setup: {e}", file=sys.stderr)
+        return 2
+    except KeyboardInterrupt:
+        print("\necho_setup: stopped. Nothing is lost: run the same command again to go on", file=sys.stderr)
+        return 130
+    except OSError as e:
+        print(f"echo_setup: {e.filename + ': ' if e.filename else ''}{e.strerror or e}", file=sys.stderr)
+        return 2
 
 
 if __name__ == "__main__":
-    try:
-        main()
-    except Problem as e:
-        print(f"echo_setup: {e}", file=sys.stderr)
-        raise SystemExit(2) from None
+    raise SystemExit(guarded())

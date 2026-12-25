@@ -1,0 +1,32 @@
+# Every Monday: can a new user still get every file, and does the newest Ubuntu, Debian and Arch still work? GitHub mails the owner when it fails.
+# GitHub switches a schedule off after 60 days without a change to the repository; the Actions page then has a button to switch it on again.
+name: Weekly check
+on:
+  schedule:
+    - cron: "23 5 * * 1"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  downloads:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        what: [models, images, packages, web]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: pipx install uv
+        if: matrix.what == 'packages'
+      - run: python3 tests/check_downloads.py ${{ matrix.what }}
+  install:
+    strategy:
+      fail-fast: false
+      matrix:
+        system: [ubuntu, debian, arch]
+    uses: ./.github/workflows/install.yml
+    with:
+      system: ${{ matrix.system }}

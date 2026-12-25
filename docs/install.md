@@ -56,13 +56,15 @@ Fill in `~/.config/echo-assistant/settings.toml`. Only the two addresses are req
     python3 setup/echo_setup.py check
 
 It also looks for the programs from step 1, and names the command for your system if something is missing. The installer never runs `sudo` itself.
+Then it looks at the computer: free ports, disk space, processor, and whether `lan_ip` is really this computer's address.
 
 ## 3. Packages and models
 
     python3 setup/echo_setup.py venvs
     python3 setup/echo_setup.py models
 
-About 1 GB. Every file is compared with a checksum, and one that does not match is not kept.
+About 1 GB. Every file is compared with a checksum, and one that does not match is not kept. A cut connection goes on where it stopped. You can stop
+any of these commands with Ctrl-C and run it again; `venvs` also repairs an environment that is broken.
 
 ## 4. Install
 

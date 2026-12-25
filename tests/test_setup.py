@@ -31,9 +31,9 @@ class Base(unittest.TestCase):
         p.start(); self.addCleanup(p.stop)
         (self.d / "bin").mkdir()
         self.fake("systemctl", 'echo "$@" >> "%s/calls"' % self.d)
-        self.fake("adb", "exit 1")
+        for n in ("adb", "uv", "ffmpeg", "bwrap"):
+            self.fake(n, "exit 1")
         self.fake("docker", 'case "$1" in compose|info) exit 0;; esac; exit 1')
-        self.fake("uv", "exit 1")
         spec = importlib.util.spec_from_file_location("echo_setup", ROOT / "setup" / "echo_setup.py")
         self.m = importlib.util.module_from_spec(spec); spec.loader.exec_module(self.m)
         self.go("init")

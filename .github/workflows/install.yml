@@ -1,0 +1,32 @@
+# One complete installation on one clean system. Used by the other two.
+name: Installation
+on:
+  workflow_call:
+    inputs:
+      system:
+        type: string
+        required: true
+permissions:
+  contents: read
+jobs:
+  install:
+    name: ${{ inputs.system }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Make room on the disk
+        run: sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc && df -h /
+      - name: Models from an earlier run
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/echo-models
+          key: models-${{ hashFiles('setup/echo_setup.py') }}
+          restore-keys: models-
+      - name: Install, talk to it, restart it, move the Echo, uninstall
+        run: |
+          mkdir -p ~/echo-models
+          sudo ECHO_TEST_CACHE="$HOME/echo-models" bash tests/install/run.sh ${{ inputs.system }}
+          sudo chown -R "$USER" ~/echo-models

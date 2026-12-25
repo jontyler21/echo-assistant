@@ -116,6 +116,12 @@ If something does not work: [docs/troubleshooting.md](docs/troubleshooting.md).
 `bash run-tests.sh` runs every offline test in a sandbox without network. It needs bubblewrap, ImageMagick, and Python 3.13 or newer with numpy, Pillow,
 aiohttp and PyYAML (Ubuntu and Debian: `python3-numpy python3-pil python3-aiohttp python3-yaml`). `tests/test_leak_real_cli.py` asks the real Claude program 28 times to read files it must not read; run it by hand after each Claude Code update.
 
+`bash tests/install/run.sh ubuntu` (or `debian`, `arch`) installs everything on a clean system in a container, with a stand-in for the Echo. It speaks to it, restarts
+it, gives the Echo a new address and uninstalls. GitHub does this for every change and once a week. Do not run it on the computer where your own assistant lives. It
+does not replace a real Echo: the microphones, the speaker, the screen and WallPanel itself are only imitated.
+
+`python3 tests/check_downloads.py` asks the real servers whether every file, container and package that the setup fetches is still there and unchanged.
+
 ## Licence
 
 Copyright (c) 2026 jontyler21. Licensed under the [PolyForm Strict License 1.0.0](LICENSE). In short, and without replacing its text:

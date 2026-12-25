@@ -8,6 +8,11 @@ Start with `python3 setup/echo_setup.py doctor`. Each line that says FAIL names 
 | What you see | Likely cause |
 |---|---|
 | "nothing was changed. These files exist ..." | you, or another program, wrote those files. Move them, or add `--replace` (a copy is kept) |
+| "could not be downloaded" | the internet connection: run the same command again, it goes on where it stopped. If it says that a file "has been changed by its owner", get the newest version of this folder |
+| "port ... is needed for ..., but another program uses it" | something else on this computer uses that port. The message has the command that shows what it is |
+| "your user's service manager does not answer" | you came here with `su` or `sudo`. Log in as this user, directly or over ssh |
+| "another echo_setup.py is already running" | the timer that follows the Echo, or another terminal. Wait a moment |
+| "installed.json ... is damaged" | delete that file and run `install --replace`; your own files are kept as copies |
 | the Echo is not connected | the Echo is off, has a new address (set `mac`, and it is followed), or "ADB over network" was switched off. Run `adb connect` with its address and look at the Echo's screen for a question |
 | "Hey Jarvis" does nothing | `spicap` is missing on the Echo; another app than WallPanel is in front (the microphone is paused then); or music is louder than the wake word |
 | it hears you but does not answer aloud | the voice service, WallPanel's MQTT password, or the Echo's volume |
