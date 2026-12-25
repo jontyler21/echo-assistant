@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Tests for setup/local_model.py and the installer's "model" command. No network, no real model: a small program stands in for the
 model server and answers over loopback, well or badly, as each test wants."""
-import hashlib, http.server, importlib.util, io, json, os, stat, sys, tarfile, tempfile, threading, tomllib, unittest
+import hashlib, http.server, importlib.util, io, json, os, stat, sys, tarfile, tempfile, threading, time, tomllib, unittest
 from contextlib import redirect_stdout
 from pathlib import Path
 from unittest import mock
@@ -103,7 +103,7 @@ class Choosing(unittest.TestCase):
 
 
 class Judging(unittest.TestCase):
-    OK = M.Result(22, 22, 6, 6, 1.0, 2.0)
+    OK = M.Result(22, 22, 6, 6, 1.0, 2.0, 2.5)
 
     def test_verdicts(self):
         self.assertEqual(M.verdict(self.OK), "")
@@ -113,7 +113,22 @@ class Judging(unittest.TestCase):
         self.assertIn("too slow", M.verdict(self.OK._replace(slow_s=9)))
 
     def test_the_wait_grows_with_a_slow_computer_and_stops_at_eight(self):
-        self.assertEqual([M.waits(self.OK._replace(slow_s=s)) for s in (0.4, 2.9, 4.0, 8.0)], [4, 4, 6, 8])
+        self.assertEqual([M.waits(self.OK._replace(longest_s=s)) for s in (0.4, 1.9, 2.9, 4.0, 8.0)], [4, 4, 5, 7, 8])
+
+    def test_the_longest_answer_counts_only_when_it_is_right(self):
+        t = tempfile.TemporaryDirectory(); self.addCleanup(t.cleanup)
+        cases = Path(t.name) / "cases.json"
+        cases.write_text(json.dumps({"cases": [{"quick": True, "text": s, "expect": [[["ignore", {}]]]} for s in ("right", "wrong")]}))
+        real = M.brain()
+
+        def decide(_post, text, *_a):
+            time.sleep(0.02 if text == "right" else 0.2)
+            if text == "wrong":
+                raise real.Bad("no tool call")
+            return [real.Call("ignore", {})]
+        with mock.patch.object(M, "CASES", cases), mock.patch.object(real, "decide", decide), mock.patch.object(M, "brain", lambda: real):
+            r = M.examine(1, say=lambda *_: None)
+        self.assertEqual((r.talk, r.talk_of), (1, 2)); self.assertGreaterEqual(r.slow_s, 0.2); self.assertTrue(0.02 <= r.longest_s < 0.2)
 
     def test_comparing(self):
         C = M.brain().Call

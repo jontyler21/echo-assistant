@@ -273,6 +273,7 @@ class Result(NamedTuple):
     talk_of: int
     typical_s: float
     slow_s: float               # nine of ten requests are answered within this
+    longest_s: float            # the longest answer that was right
     wrong: tuple = ()
 
 
@@ -291,14 +292,17 @@ def verdict(r):
 
 
 def waits(r):
-    """How long the assistant should wait for one answer before the fixed phrases take over: 4 seconds, more on a slow computer."""
-    return max(4, min(int(SLOW_S), int(r.slow_s * 1.25) + 1))
+    """How long the assistant should wait for one answer before the fixed phrases take over: 4 seconds, more on a slow computer.
+    Enough for the longest answer that was right, such as two timers at once: the fixed phrases cannot do that one.
+    Half as much again, because the speech programs share the processor with it in real use."""
+    return max(4, min(int(SLOW_S), int(r.longest_s * 1.5) + 1))
 
 
 def examine(port, quick=True, say=print, timeout=30.0):
     b = brain()
     cases = [c for c in json.loads(CASES.read_text())["cases"] if c.get("quick") or not quick]
     now, times, wrong, count = dt.datetime(2026, 12, 23, 17, 5), [], [], {True: [0, 0], False: [0, 0]}
+    longest = 0.0
     for n, c in enumerate(cases, 1):
         history = [m for said, reply in c.get("history", []) for m in ({"role": "user", "content": said}, {"role": "assistant", "content": reply})]
         t0 = time.monotonic()
@@ -313,7 +317,9 @@ def examine(port, quick=True, say=print, timeout=30.0):
         talk = c["expect"] == [[["ignore", {}]]]
         count[talk][0] += good
         count[talk][1] += 1
-        if not good:
+        if good:
+            longest = max(longest, times[-1])
+        else:
             wrong.append(f'"{c["text"]}" -> {got}')
         if n % 7 == 0:
             say(f"         {n} of {len(cases)}")
@@ -321,7 +327,7 @@ def examine(port, quick=True, say=print, timeout=30.0):
             say("         far too slow; stopping the test early")
             break
     times.sort()
-    return Result(*count[False], *count[True], times[len(times) // 2], times[min(len(times) - 1, int(len(times) * 0.9))], tuple(wrong))
+    return Result(*count[False], *count[True], times[len(times) // 2], times[min(len(times) - 1, int(len(times) * 0.9))], longest, tuple(wrong))
 
 
 def free_port(first=8080):
@@ -503,7 +509,7 @@ def command(a, cfg, conf, write, say=print):
 
 
 def report(r, say):
-    say(f"  right action {r.actions} of {r.actions_of}; quiet when not addressed {r.talk} of {r.talk_of}; typical answer {r.typical_s:.1f} s, nine of ten within {r.slow_s:.1f} s")
+    say(f"  right action {r.actions} of {r.actions_of}; quiet when not addressed {r.talk} of {r.talk_of}; typical answer {r.typical_s:.1f} s, nine of ten within {r.slow_s:.1f} s, the longest right one {r.longest_s:.1f} s")
     for w in r.wrong:
         say(f"    missed {w}")
 
