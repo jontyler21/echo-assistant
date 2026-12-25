@@ -109,6 +109,8 @@ If something does not work: [docs/troubleshooting.md](docs/troubleshooting.md).
 - Kept on your computer, because the features need it: notes, lists, timers, reminders and voice messages until you remove them; a copy of the calendar,
   if you use one; recipes you asked for, for 30 days; and the last spoken reply, in one sound file, until the next one. With the camera part on, camera clips
   stay for up to 14 days, and bark alerts keep the last 20 ten-second sound clips.
+- Also kept: how long each step of a request took and which part answered, in numbers and fixed names, never your words
+  (`~/.local/state/echo-listener/timings.jsonl`, at most 4 MB). `python3 -I echo-listener/echo_timing.py` sums it up.
 - The bridge and the pages on port 8443 answer only your computer and the Echo. **Home Assistant itself, on port 8123, is reachable from your whole
   network**, as always. Its `/local/` files need no login: the Echo's page files, the news, and the last spoken reply. A firewall rule that lets only the
   Echo and your own devices in to 8123 closes that (docs/install.md, step 1). MQTT is open to your computer only; the Echo has its own password and topics.

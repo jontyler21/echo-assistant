@@ -99,6 +99,10 @@ try:   # one JSON line of metadata per wake word (echo_wakelog.py); ECHO_WAKELOG
 except ImportError:
     echo_wakelog = None
 WAKELOG = echo_wakelog is not None and echo_wakelog.ENABLED
+try:   # one JSON line of numbers per request (echo_timing.py); ECHO_TIMING_LOG=off turns it off
+    import echo_timing
+except ImportError:
+    echo_timing = None
 try:   # wake STT gate (echo_wakegate.py): ECHO_WAKE_STT_GATE=off (default) | shadow | on
     import echo_wakegate
 except Exception:
@@ -2785,9 +2789,9 @@ class Listener:
             return
         def ms(k):
             return f"{L[k]:.0f}" if k in L else "-"
-        parts = [f"route={L['route']}", f"wake {ms('wake_ms')}", f"speech {ms('speech_ms')}",
-                 f"endpoint {ms('endpoint_ms')} ({L.get('how', '-')})", f"stt {ms('stt_ms')}"]
-        for k, name in (("ha_ms", "ha"), ("claude_ms", "claude"), ("nav_ms", "nav"), ("local_ms", "local"), ("tier_ms", "tier")):
+        parts = [f"route={L['route']}", f"wake {ms('wake_ms')}"] + ([f"gate {ms('gate_ms')}"] if "gate_ms" in L else [])
+        parts += [f"speech {ms('speech_ms')}", f"endpoint {ms('endpoint_ms')} ({L.get('how', '-')})", f"stt {ms('stt_ms')}"]
+        for k, name in (("brain_ms", "brain"), ("ha_ms", "ha"), ("claude_ms", "claude"), ("nav_ms", "nav"), ("local_ms", "local"), ("tier_ms", "tier")):
             if k in L:
                 parts.append(f"{name} {ms(k)}")
         if "tts_ms" in L:
@@ -2801,6 +2805,20 @@ class Listener:
                 snd = f"{pub + L['play_ms']:.0f}" if "play_ms" in L else "-"
                 parts.append(f"| speech end->publish {pub:.0f}, ->sound {snd}")
         log("latency: " + " | ".join(parts) + " ms")
+        self.write_timing(L)
+
+    def write_timing(self, lat):
+        """echo_timing: one line of numbers for this request, written in a daemon thread so the microphone never waits for the disk."""
+        if echo_timing is None or not echo_timing.ENABLED or getattr(getattr(self, "args", None), "inject", None):
+            return
+        row = echo_timing.build_row(lat)
+
+        def run():
+            try:
+                echo_timing.write(row)
+            except OSError as e:
+                log(f"timing log write failed: {type(e).__name__}")
+        threading.Thread(target=run, name="echo-timing", daemon=True).start()
 
     async def agenda_intent(self, vi, va, text):
         """Agenda from calendar.family through HA (echo_calendar.py). The sentences are built here: event text

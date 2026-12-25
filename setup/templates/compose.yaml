@@ -9,6 +9,9 @@ services:
     volumes: ["${ECHO_DATA_DIR:?run setup first}/models/whisper:/data:ro"]
     command: ["--uri", "tcp://0.0.0.0:10300", "--data-dir", "/data", "--device", "cpu", "--language", "en", "--stt-library", "sherpa",
               "--model", "sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8", "--local-files-only"]
+    # Equal limits = no swap. The model needs about 1 GB; swapped out after quiet hours, the first "hey jarvis" waited seconds for it.
+    mem_limit: 3g
+    memswap_limit: 3g
   openwakeword:       # "hey jarvis"; the patch adds the score to each detection
     image: rhasspy/wyoming-openwakeword@sha256:52cb1168731a1849fc28cf339c935fde58746bbabc94226668a40ef6ddf5d42b
     restart: unless-stopped
