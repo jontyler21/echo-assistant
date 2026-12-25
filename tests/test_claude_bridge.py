@@ -204,5 +204,34 @@ class Source(unittest.TestCase):
         self.assertIn("cannot open files", h)
 
 
+class HungClaude(unittest.IsolatedAsyncioTestCase):
+    """`claude agents` that never answers is stopped; the attention loop asks every few seconds and must not pile them up."""
+
+    async def asyncSetUp(self):
+        slow, self.pids = os.path.join(D, "slow-claude"), os.path.join(D, "pids")
+        with open(slow, "w") as f:
+            f.write(f"#!/bin/sh\necho $$ >> {self.pids}\nexec sleep 60\n")
+        os.chmod(slow, 0o755)
+        saved = B.CLAUDE_BIN, B.AGENTS_TIMEOUT_S, B.SESSIONS_ON
+        self.addCleanup(lambda: [setattr(B, k, v) for k, v in zip(("CLAUDE_BIN", "AGENTS_TIMEOUT_S", "SESSIONS_ON"), saved)])
+        B.CLAUDE_BIN, B.AGENTS_TIMEOUT_S, B.SESSIONS_ON = slow, 0.5, True
+
+    async def ask(self):
+        async with TestClient(TestServer(B.create_app())) as c:
+            r = await c.get("/api/sessions")
+            return r.status, await r.json()
+
+    async def test_stopped_and_answered(self):
+        self.assertEqual(await self.ask(), (200, []))
+        with open(self.pids) as f:
+            for pid in map(int, f.read().split()):
+                with self.assertRaises(ProcessLookupError):
+                    os.kill(pid, 0)
+
+    async def test_no_program(self):
+        B.CLAUDE_BIN = os.path.join(D, "not-there")
+        self.assertEqual(await self.ask(), (200, []))
+
+
 if __name__ == "__main__":
     unittest.main()
