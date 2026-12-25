@@ -183,6 +183,7 @@ def answered(text, name, check, what):
     until("the Echo is quiet", 60, quiet)
     before = len(list((SIM / "heard").glob("*.wav")))
     for attempt in range(3):
+        start = int(time.time())
         say(text, f"{name}-{attempt}")
         end = time.monotonic() + 30
         while time.monotonic() < end:
@@ -191,7 +192,8 @@ def answered(text, name, check, what):
                 until("the Echo played an answer", 20, lambda: len(list((SIM / "heard").glob("*.wav"))) > before)
                 return
             time.sleep(1)
-    print(sh("journalctl", "--user", "-u", "echo-listener", "-n", "60", "--no-pager", "-o", "cat"))
+        print(f"  attempt {attempt + 1} of \"{text}\" had no result. The listener's log of it:")       # a later attempt may pass; the reason must not be lost
+        print(journal(start, "short-precise"), flush=True)
     need(False, f"\"{text}\": {what}")
 
 
@@ -201,8 +203,8 @@ def quiet():
     return not list((SIM / "say").glob("*.wav")) and (not sounds or time.time() - max(p.stat().st_mtime for p in sounds) > 14)
 
 
-def journal(since):
-    return sh("journalctl", "--user", "-u", "echo-listener", "--since", f"@{since}", "--no-pager", "-o", "cat")
+def journal(since, style="cat"):
+    return sh("journalctl", "--user", "-u", "echo-listener", "--since", f"@{since}", "--no-pager", "-o", style)
 
 
 def timers():
