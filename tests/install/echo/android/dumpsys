@@ -1,0 +1,10 @@
+#!/bin/sh
+# The few lines of Android's dumpsys that the assistant reads.
+case "$1" in
+  window) echo "  mCurrentFocus=Window{1a2b3c u0 xyz.wallpanel.app/xyz.wallpanel.app.ui.activities.BrowserActivityNative}" ;;
+  audio)
+    printf -- '- STREAM_MUSIC:\n   Muted: false\n   Current: 2 (speaker): %s\n' "$(cat /sim/volume 2>/dev/null || echo 5)"
+    echo "playback activity as reported:"
+    cat /sim/played 2>/dev/null
+    echo ;;
+esac

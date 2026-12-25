@@ -1,0 +1,41 @@
+# Every change: the offline tests, then a complete installation on three clean systems with a stand-in for the Echo, spoken commands included.
+name: Tests
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  offline:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Let bubblewrap make its sandboxes
+        run: sudo sysctl kernel.apparmor_restrict_unprivileged_userns=0      # GitHub's Ubuntu 24.04 refuses them; newer Ubuntu has a rule that allows bubblewrap
+      - run: docker build -q -t offline-tests -f tests/offline.Dockerfile tests
+      - name: Offline tests
+        run: docker run --rm --privileged -v "$PWD:/src:ro" offline-tests su tester -c 'bash /src/run-tests.sh'
+      - name: Wake word patch, inside its own container
+        run: |
+          image=$(grep -oE 'rhasspy/wyoming-openwakeword@sha256:[0-9a-f]{64}' setup/templates/compose.yaml)
+          patch=$PWD/echo-ops/containers/wake-patch
+          docker run --rm --entrypoint /usr/src/.venv/bin/python3 -v "$patch:/patch:ro" -v "$patch/handler.py:/usr/src/wyoming_openwakeword/handler.py:ro" -w /usr/src "$image" /patch/test_handler_patch.py
+      - name: Shell scripts of the installation test
+        run: docker run --rm -v "$PWD:/src:ro" -w /src offline-tests sh -c 'shellcheck tests/install/run.sh tests/install/echo/start.sh tests/install/echo/android/*'
+  install:
+    needs: offline
+    strategy:
+      fail-fast: false
+      matrix:
+        system: [ubuntu, debian, arch]
+    uses: ./.github/workflows/install.yml
+    with:
+      system: ${{ matrix.system }}

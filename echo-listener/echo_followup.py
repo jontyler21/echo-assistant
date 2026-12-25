@@ -319,7 +319,7 @@ async def window(lis, q, fu, n, why, log=print, wait=None):
     lis.via_tap = True               # no wake word, so no wake-word-tail rule; no pre-roll
     wait = fu.seconds if wait is None else wait
     lis.start_wait = wait
-    lis.wake_ring = []
+    lis.wake_ring, lis.wake_whole = [], []
     lis.ack_skipped, lis.ack_pending = True, False    # no chime: nothing to blank out
     lis.lat = {"t_wake": lis.t_wake, "followup": n}
     lis.start_mult, lis.start_run = ONSET_MULT, ONSET_RUN

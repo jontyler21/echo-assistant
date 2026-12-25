@@ -1,0 +1,2 @@
+#!/bin/sh
+echo "Starting: Intent { $* }" | tee -a /sim/am.log

@@ -54,9 +54,12 @@ class CaptureWindow(unittest.TestCase):
         L.WhisperStream = FakeStream
         self.window_text = ""
         self.window_calls = 0
+        self.hears = None
 
         async def transcribe(pcm):
             self.window_calls += 1
+            if self.hears:
+                return self.hears(pcm)
             return self.window_text if self.window_calls == 1 else FakeStream.final
         L.transcribe = transcribe
         L.media_duck.default = lambda *a, **k: type("D", (), {"api_paused": None, "_wake_thread": None})()
@@ -66,7 +69,7 @@ class CaptureWindow(unittest.TestCase):
     def tearDown(self):
         L.WhisperStream, L.transcribe, L.media_duck.default, L.log = self.saved
 
-    def run_capture(self, ring_levels, levels):
+    def run_capture(self, ring_levels, levels, whole_levels=(), want_audio=False):
         lis = L.Listener(type("A", (), {"once": True, "inject": None, "show": False, "wake": "hey_jarvis"})())
         lis.vs.set = lis.vs.level = lambda *a, **k: None
         lis.chime_url, lis.chime_len = "stub://chime", 0.53
@@ -74,6 +77,8 @@ class CaptureWindow(unittest.TestCase):
         base = time.monotonic()
         lis.t_wake = base
         lis.wake_ring = [(base - (len(ring_levels) - i - 1) * L.CHUNK_S, chunk(v)) for i, v in enumerate(ring_levels)]
+        lis.wake_whole = [(base - (len(whole_levels) - i - 1) * L.CHUNK_S, chunk(v)) for i, v in enumerate(whole_levels)]
+        lis.want_audio = want_audio
         lis.ack_skipped = not lis.ack_wanted()
 
         async def go():
@@ -99,6 +104,46 @@ class CaptureWindow(unittest.TestCase):
         lis, text = self.run_capture([LOUD, QUIET, QUIET, QUIET, QUIET], [LOUD] * 4 + [QUIET] * 30)
         self.assertEqual(text, "pause.")
         self.assertTrue(any("speech in the window" in m for m in self.logs), self.logs)
+
+    @staticmethod
+    def begins_quiet(pcm):
+        """Does this audio begin before "Hey Jarvis"? Without that it begins in the middle of it."""
+        return L.rms(pcm[:L.CHUNK_BYTES]) < 2 * QUIET
+
+    ONE_BREATH = dict(ring_levels=[LOUD] * 4 + [QUIET], levels=[LOUD] * 5 + [QUIET] * 30, whole_levels=[QUIET] * 7 + [LOUD] * 12 + [QUIET])
+
+    def test_half_a_wake_word_does_not_become_a_word_of_the_command(self):
+        # the 0.4 s before the wake begin in the middle of "Jarvis"; the speech model writes that half as another word
+        self.hears = lambda pcm: "Hey Jarvis, cancel all timers." if self.begins_quiet(pcm) else "Harvest, cancel all timers."
+        FakeStream.final = "Hey Jarvis, cancel all timers."
+        lis, text = self.run_capture(**self.ONE_BREATH)
+        self.assertEqual(text, "cancel all timers.")
+
+    def test_what_was_said_before_the_wake_word_is_left_out(self):
+        self.hears = lambda pcm: "at the station. Hey Jarvis, cancel all timers."
+        FakeStream.final = self.hears(b"")
+        lis, text = self.run_capture(**self.ONE_BREATH)
+        self.assertEqual(text, "cancel all timers.")
+
+    def test_without_the_wake_word_in_the_transcript_only_the_short_part_is_used(self):
+        # nothing tells where the command begins, so the second before the wake word must not become part of it
+        self.hears = lambda pcm: "at the station hey chavez cancel all timers." if self.begins_quiet(pcm) else "Cancel all timers."
+        FakeStream.final = "Cancel all timers."
+        lis, text = self.run_capture(**self.ONE_BREATH)
+        self.assertEqual(text, "Cancel all timers.")
+
+    def test_a_voice_message_has_no_sound_from_before_the_wake_word(self):
+        self.hears = lambda pcm: "Hey Jarvis, cancel all timers."
+        FakeStream.final = self.hears(b"")
+        whole, _ = self.run_capture(**self.ONE_BREATH, want_audio=True)
+        short, _ = self.run_capture(**{**self.ONE_BREATH, "whole_levels": ()}, want_audio=True)
+        self.assertEqual(len(whole.last_cmd_pcm), len(short.last_cmd_pcm))
+
+    def test_the_wake_word_alone_is_no_command(self):
+        self.hears = lambda pcm: "at the station. Hey Jarvis."
+        FakeStream.final = self.hears(b"")
+        lis, text = self.run_capture(**{**self.ONE_BREATH, "levels": [LOUD] * 2 + [QUIET] * 65})
+        self.assertIsNone(text)
 
     def test_ack_alone_is_not_a_command(self):
         # the window holds only the ack: no command, and nothing is answered

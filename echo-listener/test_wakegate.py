@@ -27,6 +27,15 @@ def tone(amp, n=1280):
     return array.array("h", [amp if i % 2 else -amp for i in range(n)]).tobytes()
 
 
+class AfterThePhrase(unittest.TestCase):
+    def test_what_follows_the_wake_phrase(self):
+        for text, want in (("Hey Jarvis, cancel all timers.", "cancel all timers."), ("Hey, Jarvis. Pause. Yes.", "Pause. Yes."), ("jarvis what time is it", "what time is it"),
+                           ("the train. Hey Jarvis, pause", "pause"), ("Travis is here. Hey Jarvis, pause.", "pause."), ("Hey service, stop", "stop"), ("Hey jar vis, stop.", "stop."),
+                           ("Hey Jarvis.", "Hey Jarvis."), ("so I said hey jarvis", "hey jarvis"), ("Hey Jarvis, call room service.", "call room service."),
+                           ("Harvest, cancel all timers.", None), ("call room service", None), ("", None), (None, None)):
+            self.assertEqual(G.after(text), want, text)
+
+
 class Match(unittest.TestCase):
     def test_true(self):
         for t in ("hey jarvis", "Hey, Jarvis.", "jarvis", "hey travis", "service", "Jarvas", "jarvus", "Hey Jervis!",
@@ -204,6 +213,13 @@ class WakeSession(Base):
         self.assertEqual(len(li.gate_pcm), 20 * L.CHUNK_BYTES)       # 1.6 s before the wake
         self.assertEqual(len(li.wake_ring), L.PREROLL_CHUNKS)        # capture's pre-roll is as before
         self.assertEqual(li.vs.states, ["wake"])                     # shadow: the flash is instant as before
+
+    def test_the_whole_wake_phrase_is_kept_for_the_command_without_the_gate_too(self):
+        for L.WAKEGATE in ("off", "shadow"):
+            li = bare_listener()
+            asyncio.run(self.detect(li))
+            self.assertEqual(len(li.wake_whole), 20)
+            self.assertEqual(li.wake_whole[-L.PREROLL_CHUNKS:], li.wake_ring)
 
     def test_on_defers_the_flash_and_rejects(self):
         L.WAKEGATE = "on"

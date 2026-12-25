@@ -1,0 +1,4 @@
+#!/bin/sh
+# cmd media_session volume --stream 3 --set N
+[ "$1 $2 $3 $4 $5" = "media_session volume --stream 3 --set" ] && echo "$6" > /sim/volume
+exit 0

@@ -72,6 +72,19 @@ class Programs(Case):
             self.assertEqual(p.docker_problems(), [])
             self.fake("docker", '[ "$1" = compose ]'); (a,) = p.docker_problems(); self.assertNotIn("sudo", a)
 
+    def test_the_vulkan_library_is_asked_for_only_with_a_card_that_uses_it(self):
+        def card(name, cls, vendor):
+            (self.d / "pci" / name).mkdir(parents=True); (self.d / "pci" / name / "class").write_text(cls + "\n"); (self.d / "pci" / name / "vendor").write_text(vendor + "\n")
+        self.on("debian")
+        gone, there = mock.patch.object(p.ctypes, "CDLL", side_effect=OSError), mock.patch.object(p.ctypes, "CDLL")
+        card("0", "0x030000", "0x8086"); card("1", "0x020000", "0x10de")
+        with gone:
+            self.assertEqual(p.vulkan_problem(self.d / "pci"), "")
+            card("2", "0x030000", "0x10de")
+            self.assertTrue(p.vulkan_problem(self.d / "pci").endswith("sudo apt install libvulkan1"))
+        with there:
+            self.assertEqual(p.vulkan_problem(self.d / "pci"), "")
+
     def test_no_advice_runs_anything_as_root(self):
         ran = []
         with mock.patch.object(p.subprocess, "run", side_effect=lambda c, **k: ran.append(c) or subprocess.CompletedProcess(c, 1, "", "")):

@@ -29,7 +29,7 @@ says what to know beforehand and links to the people who made it. After that, th
 
 | Always | When you switch it on |
 |---|---|
-| "Hey Jarvis", follow-up questions, interrupting a reply | questions answered by a model on your computer, or by Claude |
+| "Hey Jarvis", follow-up questions, interrupting a reply | understanding free speech with a model on your computer; questions answered by it, or by Claude |
 | timers, reminders, lists, sticky notes | calendar, web search |
 | weather, news, recipes with steps on the screen | an Android TV |
 | Spotify on the Echo | a camera with clips, alerts and privacy mode |
@@ -38,8 +38,9 @@ says what to know beforehand and links to the people who made it. After that, th
 ## What you need
 
 - An Echo Show 5 **first generation (2019, "checkers")** with LineageOS 18.1. See [docs/echo.md](docs/echo.md) first: it explains what can go wrong.
-- An x86-64 Linux computer that is always on, with systemd, Docker, and about 4 GB of memory and 6 GB of disk to spare. No graphics card is needed
-  unless you want a local model for open questions.
+- An x86-64 Linux computer that is always on, with systemd, Docker, and about 4 GB of memory and 6 GB of disk to spare. No graphics card is needed.
+  - A local model that understands free speech is optional. The smallest one takes about 3 GB more memory and 3 GB more disk, so a computer with 8 GB of memory can
+    be enough; the setup tests on your computer whether it is fast and accurate enough. Without one, Jarvis understands fixed phrases.
 - Both on the same network, with fixed addresses if your router allows it.
 
 ### Tested on
@@ -49,10 +50,12 @@ says what to know beforehand and links to the people who made it. After that, th
 | The installer from `init` to `doctor`, restart of the computer, upgrade, uninstall, installing again | yes | yes | yes |
 | Spoken commands (time, timer, list), the voice, Home Assistant commands | yes | yes | yes |
 | Offline tests | yes | yes | yes |
+| The local model that the installer sets up: chosen, tested, started and asked by voice | yes, without a graphics card | yes, without a graphics card | yes, without a graphics card |
 | A real Echo with its apps, MQTT set up inside Home Assistant (install guide, step 5), a real network, daily use | **no** | **no** | on one Arch-based computer |
-| Phone page, camera, TV, Claude, local model | **no** | **no** | on one Arch-based computer |
+| Phone page, camera, TV, Claude, a model server of your own | **no** | **no** | on one Arch-based computer |
 
-"Yes" means: on 2026-12-24, in a new virtual machine made from the official image, with a stand-in for the Echo and computer-made speech. Other Linux systems
+"Yes" means: on 2026-12-24, in a new virtual machine made from the official image, with a stand-in for the Echo and computer-made speech. The local model
+was tried on 2026-12-25 in fresh containers on GitHub's two-core computers, with the same stand-in. Other Linux systems
 and other versions may work; nobody has tried. Systems made from these three get the same advice from the installer.
 
 ## Set it up
@@ -63,6 +66,7 @@ Follow [docs/install.md](docs/install.md). In short:
     python3 setup/echo_setup.py check
     python3 setup/echo_setup.py venvs
     python3 setup/echo_setup.py models
+    python3 setup/echo_setup.py model      # optional: a local model that suits this computer
     python3 setup/echo_setup.py install --dry-run
     python3 setup/echo_setup.py install
     python3 setup/echo_setup.py doctor
@@ -115,6 +119,12 @@ If something does not work: [docs/troubleshooting.md](docs/troubleshooting.md).
 
 `bash run-tests.sh` runs every offline test in a sandbox without network. It needs bubblewrap, ImageMagick, and Python 3.13 or newer with numpy, Pillow,
 aiohttp and PyYAML (Ubuntu and Debian: `python3-numpy python3-pil python3-aiohttp python3-yaml`). `tests/test_leak_real_cli.py` asks the real Claude program 28 times to read files it must not read; run it by hand after each Claude Code update.
+
+`bash tests/install/run.sh ubuntu` (or `debian`, `arch`) installs everything on a clean system in a container, with a stand-in for the Echo. It speaks to it, restarts
+it, gives the Echo a new address and uninstalls. GitHub does this for every change and once a week. Do not run it on the computer where your own assistant lives. It
+does not replace a real Echo: the microphones, the speaker, the screen and WallPanel itself are only imitated.
+
+`python3 tests/check_downloads.py` asks the real servers whether every file, container and package that the setup fetches is still there and unchanged.
 
 ## Licence
 
