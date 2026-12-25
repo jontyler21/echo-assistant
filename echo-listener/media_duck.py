@@ -17,6 +17,8 @@ What this module does (all adb work runs in a background thread; nothing blocks 
                       heard command was not "pause/stop ...". Then returns to the previous app
                       if we switched away from it and WallPanel is still in front (not after a
                       navigation command such as "go home" or "Claude ...").
+  on_hold(heard)      Instead of on_done, when the reply was cut and the next command starts at once: nothing is
+                      resumed yet, the next on_done does it (or not, if this command asked to stop).
   media_playing()     Cached playing state from the last check (for a stricter wake mode).
 
 Settings (environment):
@@ -131,6 +133,7 @@ class MediaDuck:
         self.log = log
         self.lock = threading.Lock()
         self.paused = None          # {"package", "item", "position", "t"} when we paused something
+        self.keep = False           # a command whose reply was cut asked to stop: do not resume
         self.switched_from = None   # component that was in front before we raised WallPanel
         self._playing = False
         self._wake_thread = None
@@ -218,7 +221,7 @@ class MediaDuck:
             return None
         if serial:
             self.serial = serial
-        self.api_paused = None
+        # api_paused may still be set here (on_hold): the pause sent now is refused, and that music is still ours to resume
         if self.api:
             self.api_done.clear()
             self._api_thread = threading.Thread(target=self.api_pause_sync, name="media-duck-api", daemon=True)
@@ -227,6 +230,10 @@ class MediaDuck:
         self._wake_thread = t
         t.start()
         return t
+
+    def on_hold(self, heard=None):
+        if heard and STOP_WORDS.search(heard):
+            self.keep = True
 
     def on_done(self, heard=None, serial=None):
         if not self.enabled:
@@ -265,11 +272,12 @@ class MediaDuck:
 
     def done_sync(self, heard=None):
         self.api_done.wait(5)
+        stop, self.keep = self.keep or bool(heard and STOP_WORDS.search(heard)), False
         if self.api_paused is not None:   # the Web API paused it: resume the same way, no adb wait
             t, self.api_paused = self.api_paused, None
             with self.lock:
                 self.paused = None        # (the adb fallback may also have seen it playing)
-            if heard and STOP_WORDS.search(heard):
+            if stop:
                 self.log("media_duck: not resuming Spotify: the command asked to stop or pause")
             elif time.monotonic() - t > self.max_hold:
                 self.log("media_duck: not resuming Spotify: paused too long ago")
@@ -293,7 +301,7 @@ class MediaDuck:
             sessions = parse_sessions(parts[0]) if parts else []
             front = parse_resumed(parts[1]) if len(parts) > 1 else None
             if paused:
-                why = self._resume_veto(paused, sessions, heard)
+                why = self._resume_veto(paused, sessions, stop)
                 if why:
                     self.log(f"media_duck: not resuming {paused['package']}: {why}")
                 else:
@@ -309,8 +317,8 @@ class MediaDuck:
                     self._run(f"monkey -p {pkg} -c android.intent.category.LAUNCHER 1")
                     self.log(f"media_duck: back to {pkg}")
 
-    def _resume_veto(self, paused, sessions, heard):
-        if heard and STOP_WORDS.search(heard):
+    def _resume_veto(self, paused, sessions, stop):
+        if stop:
             return "the command asked to stop or pause"
         if time.monotonic() - paused["t"] > self.max_hold:
             return "paused too long ago"

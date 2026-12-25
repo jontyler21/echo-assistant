@@ -74,6 +74,46 @@ class Interrupt(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(li.stopped, [1])
 
 
+class EndOfCommand(unittest.TestCase):
+    """What the wake word paused is given back when the last command is over, not when a reply is cut."""
+
+    def ends(self, barged, tap_at):
+        li, duck = listener(), mock.Mock()
+        li.barged, li.tap_at, li.tv_hush, li.timers, li.reminders = barged, tap_at, mock.Mock(), mock.Mock(), None
+        with mock.patch.object(L.media_duck, "default", lambda: duck):
+            li.command_over("what time is it", "serial")
+        return ([c[0] for c in duck.method_calls], [c[0] for c in li.tv_hush.method_calls],
+                [c[0] for c in li.timers.method_calls], li.vs.state)
+
+    def test_a_reply_that_ended(self):
+        self.assertEqual(self.ends(False, None), (["on_done"], ["on_done"], ["release"], "idle"))
+
+    def test_a_reply_that_was_cut(self):
+        self.assertEqual(self.ends(True, time.monotonic()), (["on_hold"], ["on_hold"], [], "speaking"))
+
+    def test_a_cut_reply_whose_tap_was_already_served(self):
+        self.assertEqual(self.ends(True, None), (["on_done"], ["on_done"], ["release"], "idle"))
+
+
+class PlayStarted(unittest.TestCase):
+    """The Echo's audio log has no year: on New Year's Day the lines of the day before are from last year."""
+
+    def at(self, now, line):
+        log = f"UID 10099\n{now}\n{line} player piid:7 state:started\n"
+        with mock.patch.object(L, "_adb_run", lambda *a, **k: log), mock.patch.object(L, "_wp_pid", ["123"]), \
+                mock.patch.object(L.time, "sleep", lambda s: None):
+            t0 = time.monotonic()
+            got = L.echo_play_started(t0 - 1, timeout=0)
+            return None if got is None else round(got - t0)
+
+    def test_same_day(self):
+        self.assertEqual(self.at("12-25 10:00:01.000000000", "12-25 10:00:01:000"), 0)
+
+    def test_new_year(self):
+        self.assertIsNone(self.at("01-01 10:00:01.000000000", "12-31 22:00:00:000"))
+        self.assertEqual(self.at("01-01 00:00:00.200000000", "12-31 23:59:59:900"), 0)
+
+
 def services_up():
     import socket
     for port in (10400, 10300):

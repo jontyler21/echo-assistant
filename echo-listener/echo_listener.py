@@ -843,8 +843,8 @@ def echo_play_started(t_pub, timeout=1.6):
         lines = out.splitlines()
         try:
             uid = lines[0].split()[1]
-            yr = time.strftime("%Y-")   # (a year keeps strptime from warning; only differences are used)
-            now = datetime.datetime.strptime(yr + lines[1][:21], "%Y-%m-%d %H:%M:%S.%f")
+            yr = time.localtime().tm_year   # (a year keeps strptime from warning; only differences are used)
+            now = datetime.datetime.strptime(f"{yr}-{lines[1][:21]}", "%Y-%m-%d %H:%M:%S.%f")
         except (IndexError, ValueError):
             return None
         mine, best = set(), None
@@ -858,7 +858,8 @@ def echo_play_started(t_pub, timeout=1.6):
                 mine.add(pm.group(1))
             sm = re.match(r"player piid:(\d+) state:started", body)
             if sm and (sm.group(1) in mine or not mine):
-                ts = datetime.datetime.strptime(yr + m.group(1) + "." + m.group(2), "%Y-%m-%d %H:%M:%S.%f")
+                y = yr - (int(m.group(1)[:2]) > now.month)      # a line of a later month is from last year
+                ts = datetime.datetime.strptime(f"{y}-{m.group(1)}.{m.group(2)}", "%Y-%m-%d %H:%M:%S.%f")
                 t = t_mid - (now - ts).total_seconds()
                 if t >= t_pub - 0.05:
                     best = t
@@ -1826,6 +1827,25 @@ class Listener:
             delay = max(0.5, self.mute_until - time.monotonic()) + 0.3   # no command: back to idle when it ends
             asyncio.get_running_loop().call_later(delay, lambda: self.vs.set("idle")
                                                   if self.vs.state == "speaking" and not self.in_capture else None)
+
+    def command_over(self, text, serial=None):
+        """Give back what the wake word paused. A reply that was cut is followed by the next command at once: hold it until that
+        one is over, or the music would come back in the middle of it, or not at all."""
+        duck, hush = media_duck.default(), self.tv_hush
+        if TAP and self.barged and self.tap_at is not None:
+            duck.on_hold(text)
+            if hush is not None:
+                hush.on_hold(text)
+            return
+        duck.on_done(text, serial)   # resume only if we paused
+        if hush is not None:
+            hush.on_done(text)
+        if self.timers is not None:
+            self.timers.release()   # a timer alert paused the music: back on now the command is over
+        if self.reminders is not None:
+            self.reminders.release()
+        echo_memory.default().on_done()   # re-slim if Spotify is back in front (3 s later)
+        self.vs.set("idle")
 
     def _timer_busy(self):
         """A timer alert waits while a command is heard or answered (it plays after, never over it)."""
@@ -3784,15 +3804,7 @@ class Listener:
                         self.write_wake_row(text)
                     except Exception as e:
                         log(f"wake log failed: {type(e).__name__}: {e}")
-                media_duck.default().on_done(text, getattr(mic, "serial", None))   # resume only if we paused
-                if self.tv_hush is not None:
-                    self.tv_hush.on_done(text)
-                if self.timers is not None:
-                    self.timers.release()   # a timer alert paused the music: back on now the command is over
-                if self.reminders is not None:
-                    self.reminders.release()
-                echo_memory.default().on_done()   # re-slim if Spotify is back in front (3 s later)
-                self.vs.set("idle")
+                self.command_over(text, getattr(mic, "serial", None))
                 if self.args.once:
                     return
         finally:

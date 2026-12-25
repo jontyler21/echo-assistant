@@ -157,13 +157,14 @@ class Ears:
         self.buf = bytearray()
         self.q = queue.Queue(maxsize=4)
         self.thread = None
-        self.lock = threading.Lock()
+        self.lock = threading.Lock()      # self.watchers: the voice thread changes it while the audio thread goes through it
 
     # ---- voice
     def handle(self, intent, args):
         """The spoken reply."""
         if intent == "cancel":
-            n, self.watchers = len(self.watchers), []
+            with self.lock:
+                n, self.watchers = len(self.watchers), []
             return "Okay, I stopped listening for sounds." if n else "I was not listening for anything."
         if intent == "list":
             names = sorted(self.sounds)
@@ -172,7 +173,8 @@ class Ears:
             if self.sounds.pop(args["name"], None) is None:
                 return f"I do not know a {args['name']} sound."
             save_sounds(self.sounds, self.path)
-            self.watchers = [w for w in self.watchers if w.get("taught") != args["name"]]
+            with self.lock:
+                self.watchers = [w for w in self.watchers if w.get("taught") != args["name"]]
             return f"Okay, I forgot the {args['name']} sound."
         if intent == "learn":
             if not args["name"]:
@@ -187,13 +189,16 @@ class Ears:
             return self._watch(args["phrase"])
         return None
 
+    def _add(self, watch):
+        with self.lock:
+            self.watchers.append(watch)
+
     def _watch(self, phrase):
         low = phrase.lower()
         deadline = self.clock() + EXPIRE_S
         for name, s in self.sounds.items():
             if re.search(r"\b" + re.escape(name) + r"s?\b", low):
-                self.watchers.append({"kind": "taught", "taught": name, "vec": s["vec"], "hits": [], "until": deadline,
-                                      "say": f"I heard the {name}."})
+                self._add({"kind": "taught", "taught": name, "vec": s["vec"], "hits": [], "until": deadline, "say": f"I heard the {name}."})
                 return f"Okay. I'll tell you when I hear the {name}."
         for kw, name, names, mode, said in CATALOGUE:
             m = re.search(kw, low)
@@ -207,8 +212,7 @@ class Ears:
                     thing = re.search(r"dryer|washer|washing machine|dishwasher|oven|stove|microwave|timer", low)
                     said = said.format(thing=thing.group(0)) if thing else "I heard a beep."
                     name = f"a beep from the {thing.group(0)}" if thing else name
-                self.watchers.append({"kind": "classes", "ids": ids, "mode": mode, "hits": [], "seen": 0, "last": 0.0,
-                                      "until": deadline, "say": said})
+                self._add({"kind": "classes", "ids": ids, "mode": mode, "hits": [], "seen": 0, "last": 0.0, "until": deadline, "say": said})
                 return f"Okay. I'll tell you when {name} stops." if mode == "stop" else f"Okay. I'll tell you when I hear {name}."
         if re.search(r"\b(?:hear|sounds?|buzz\w*|beep\w*|rings?|ringing|whistl\w*|alarm|bell|knock\w*|pop\w*|boil\w*|goes off|go off)\b", low):
             return "I do not know that sound yet. Say learn this sound, then what it is, and make the sound."
@@ -256,17 +260,18 @@ class Ears:
         now, level, floor = self.clock(), rms(block), max(self.floor(), 1.0)
         if self.learning:
             self._learn(vec, level, floor)
-        keep = []
-        for w in self.watchers:
-            if now > w["until"]:
-                self.log("ears: a watch ran out")
-                continue
-            if self._fires(w, vec, level, floor, now):
-                self.log(f"ears: heard it ({w['kind']})")
-                self.say(w["say"])
-            else:
-                keep.append(w)
-        self.watchers = keep
+        with self.lock:
+            keep = []
+            for w in self.watchers:
+                if now > w["until"]:
+                    self.log("ears: a watch ran out")
+                    continue
+                if self._fires(w, vec, level, floor, now):
+                    self.log(f"ears: heard it ({w['kind']})")
+                    self.say(w["say"])
+                else:
+                    keep.append(w)
+            self.watchers = keep
 
     def _fires(self, w, vec, level, floor, now):
         loud = level >= LOUD * floor

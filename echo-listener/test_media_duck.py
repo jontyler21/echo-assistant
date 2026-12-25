@@ -90,6 +90,56 @@ class Parse(unittest.TestCase):
         self.assertEqual(md.parse_sessions(""), [])
 
 
+class FakeSpotify:
+    """The Web API: pause is refused while nothing plays."""
+    class SpotifyError(Exception):
+        pass
+
+    def __init__(self):
+        self.playing, self.calls = True, []
+
+    def _player(self, method, path):
+        self.calls.append(path.rsplit("/", 1)[1])
+        if path.endswith("pause") and not self.playing:
+            raise self.SpotifyError("Spotify refused that.")
+        self.playing = path.endswith("play")
+
+
+class Interrupted(unittest.TestCase):
+    """The wake word or a tap cuts a reply: a second command starts while the music is still held for the first."""
+
+    def turn(self, d, first, second):
+        def wake():
+            d.on_wake().join(5)
+            d._api_thread.join(5)
+        wake()
+        d.on_hold(first)
+        wake()
+        d.on_done(second).join(5)
+
+    def make(self):
+        e = FakeEcho(PAUSED, FRONT_WP)        # adb never sees it play: the Web API was faster
+        d, sp = duck(e), FakeSpotify()
+        d.api, d._spotify = True, lambda: sp
+        return d, sp
+
+    def test_the_music_comes_back_after_the_second_command(self):
+        d, sp = self.make()
+        self.turn(d, "what is the weather", "what time is it")
+        self.assertEqual((sp.playing, sp.calls), (True, ["pause", "pause", "play"]))
+        self.assertIsNone(d.api_paused)
+
+    def test_a_stop_in_the_first_command_still_counts(self):
+        d, sp = self.make()
+        self.turn(d, "pause the music", "what time is it")
+        self.assertFalse(sp.playing)
+        sp.playing = True                     # and only for that turn
+        d.on_wake().join(5)
+        d._api_thread.join(5)
+        d.on_done("what time is it").join(5)
+        self.assertTrue(sp.playing)
+
+
 class Flow(unittest.TestCase):
     def test_pause_switch_resume_return(self):
         e = FakeEcho(PLAYING, FRONT_SPOT)
