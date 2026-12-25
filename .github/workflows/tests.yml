@@ -18,6 +18,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Let bubblewrap make its sandboxes
+        run: sudo sysctl kernel.apparmor_restrict_unprivileged_userns=0      # GitHub's Ubuntu 24.04 refuses them; newer Ubuntu has a rule that allows bubblewrap
       - run: docker build -q -t offline-tests -f tests/offline.Dockerfile tests
       - name: Offline tests
         run: docker run --rm --privileged -v "$PWD:/src:ro" offline-tests su tester -c 'bash /src/run-tests.sh'
