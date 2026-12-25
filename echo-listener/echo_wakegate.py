@@ -68,6 +68,27 @@ def matches(text):
     return any((a + b) in WAKE_WORDS for a, b in zip(toks, toks[1:]))     # "jar vis"
 
 
+def after(text):
+    """What was said after the wake phrase; the phrase itself when nothing was, and None when the transcript does not have it.
+    "service" is how the phrase is written now and then, but also a word of its own: it counts only after "hey" or as the first word."""
+    toks = list(re.finditer(r"[a-z]+", (text or "").lower()))
+    found = []          # (is there a "hey" before it, where the phrase starts, where it ends)
+    for i, m in enumerate(toks):
+        hey = i > 0 and toks[i - 1].group() in ("hey", "hi", "ok", "okay")
+        end = None
+        if _word_ok(m.group()) and (m.group() != "service" or hey or i == 0):
+            end = m.end()
+        elif i + 1 < len(toks) and m.group() + toks[i + 1].group() in WAKE_WORDS:       # "jar vis"
+            end = toks[i + 1].end()
+        if end is not None:
+            found.append((hey, toks[i - 1].start() if hey else m.start(), end))
+    if not found:
+        return None
+    _hey, start, end = next((f for f in reversed(found) if f[0]), found[0])
+    rest = text[end:].lstrip(" \t\n,.!?")
+    return rest if re.search(r"[A-Za-z0-9]", rest) else text[start:].strip()
+
+
 async def check(pcm, stt, timeout=None, clock=time.monotonic):
     """(match, ms). match is True / False, or None when the STT failed, timed out or there was no audio.
     stt: async function pcm -> transcript (the listener's transcribe()). The transcript is dropped here."""
