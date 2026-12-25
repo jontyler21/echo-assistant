@@ -677,16 +677,21 @@ def cmd_venvs(_a):
         print(f"packages {root / name}", flush=True)
         if (root / name).is_symlink():
             raise Problem(f"{root / name} is a link; it must be a folder of this installer's own")
-        if python_version(root / name / "bin" / "python") != PYTHON:       # not there, left half made, or its Python was removed or replaced
+        unfinished = root / f"{name}.unfinished"        # here while uv works: it takes a package that it was stopped in the middle of for a complete one
+        if unfinished.exists() or python_version(root / name / "bin" / "python") != PYTHON:        # or not there, or its Python was removed or replaced
             if (root / name).exists():
                 print(f"broken   {root / name}: making it again", flush=True)
                 shutil.rmtree(root / name)
+        root.mkdir(parents=True, exist_ok=True)
+        write(unfinished, b"", 0o644)
+        if not (root / name).exists():
             r = run("uv", "venv", "--quiet", "--python", PYTHON, root / name, timeout=None)
             if r.returncode:
                 raise Problem("uv venv: " + r.stderr.strip()[-400:])
         r = run("uv", "pip", "sync", "--quiet", "--python", root / name / "bin" / "python", "--require-hashes", "--only-binary", ":all:", lock, timeout=None)
         if r.returncode:
             raise Problem("uv pip sync: " + r.stderr.strip()[-400:])
+        unfinished.unlink()
 
 
 def port_open(host, port):

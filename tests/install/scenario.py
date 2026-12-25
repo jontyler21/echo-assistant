@@ -224,6 +224,10 @@ def edit(path, *changes):
 def compose(printed):
     """Run the docker compose command that install printed."""
     line = re.search(r"^- containers:\s+(docker compose .*)$", printed, re.M).group(1)
+    for wait in (10, 30, 60):           # a registry that hangs up is not what this test is about
+        if subprocess.run([*shlex.split(line.removesuffix(" up -d")), "pull", "--quiet"]).returncode == 0:
+            break
+        time.sleep(wait)
     sh(*shlex.split(line), *shlex.split(os.environ.get("ECHO_TEST_COMPOSE_ARGS", "")))
     return line
 
