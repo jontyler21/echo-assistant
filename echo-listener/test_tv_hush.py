@@ -48,6 +48,16 @@ class Hush(unittest.TestCase):
         q.on_done("what time is it").join()
         self.assertEqual(tv.keys, [h.PAUSE, h.PLAY])
 
+    def test_a_cut_reply_keeps_it_paused_until_the_next_command_is_over(self):
+        for first, keys in (("what time is it", [h.PAUSE, h.PLAY]), ("pause", [h.PAUSE])):
+            tv, q = self.make()
+            q.on_wake().join()
+            q.on_hold(first)
+            q.on_wake().join()
+            self.assertEqual(tv.keys, [h.PAUSE])
+            q.on_done("how is the weather").join()
+            self.assertEqual(tv.keys, keys)
+
     def test_nothing_playing_nothing_sent(self):
         tv, q = self.make(state=2)
         q.on_wake().join()

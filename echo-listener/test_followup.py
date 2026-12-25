@@ -293,6 +293,21 @@ class Window(Base):
             F._alert_in = old
         self.assertEqual(lis.handled, [])
 
+    def test_the_reply_in_a_window_can_be_interrupted(self):
+        """in_capture stayed on while a follow-up was answered: the wake word and a tap were ignored until the reply ended."""
+        for tap_at in (None, 0):              # words said in the window; a tap in the window, then words
+            lis = listener()
+            seen, handle = [], lis.handle
+
+            async def answer(text):
+                lis.mute_until = time.monotonic() + 0.3            # the Echo speaks
+                seen.append(L.echo_barge.ready(time.monotonic(), lis.mute_until, False, lis.in_capture))
+                await handle(text)
+            lis.handle = answer
+            FakeStream.final = "turn on the oven light"
+            self.run_after(lis, [QUIET] * 8 + [LOUD] * 12 + [QUIET] * 30, tap_at=tap_at, tail=400)
+            self.assertEqual((lis.handled, seen), (["turn on the oven light"], [True]), tap_at)
+
     def test_chain_stops_after_a_command_reply(self):
         lis = listener()
         FakeStream.final = "turn on the oven light"

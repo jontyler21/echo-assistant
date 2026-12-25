@@ -33,6 +33,7 @@ class TVHush:
     def __init__(self, serial=SERIAL, run=subprocess.run, log=lambda m: None):
         self.serial, self.run, self.log = serial, run, log
         self.paused = None            # package we paused
+        self.keep = False             # a command whose reply was cut asked to stop: do not resume
         self.lock = threading.Lock()
         self._wake = None
 
@@ -46,6 +47,10 @@ class TVHush:
         self._wake = threading.Thread(target=self.wake_sync, name="tv-hush-wake", daemon=True)
         self._wake.start()
         return self._wake
+
+    def on_hold(self, heard=None):
+        """Instead of on_done, when the reply was cut and the next command starts at once: the next on_done resumes."""
+        self.keep = self.keep or bool(heard and KEEP_PAUSED.match(heard))
 
     def on_done(self, heard=None):
         t = threading.Thread(target=self.done_sync, args=(heard,), name="tv-hush-done", daemon=True)
@@ -88,7 +93,8 @@ class TVHush:
     def done_sync(self, heard=None):
         self._settle()
         with self.lock:
-            if heard and KEEP_PAUSED.match(heard):
+            keep, self.keep = self.keep or bool(heard and KEEP_PAUSED.match(heard)), False
+            if keep:
                 self.paused = None
             self._resume()
 
