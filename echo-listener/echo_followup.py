@@ -269,15 +269,12 @@ async def after_turn(lis, q, heard, gen0, err0, duck=None, log=print):
             return last
         kind, text = res
         gen0, err0 = lis.say_gen, getattr(lis.vs, "err_n", 0)
-        try:
-            if text:
-                log(f"heard: {_said(text)!r}")
-                await lis.handle(text)
-            else:
-                lis.vs.set("error", hint="Didn't catch that" if kind == "tap" else "No command heard")
-            await lis.wait_unmuted(q)
-        finally:
-            lis.in_capture = False
+        if text:
+            log(f"heard: {_said(text)!r}")
+            await lis.handle(text)
+        else:
+            lis.vs.set("error", hint="Didn't catch that" if kind == "tap" else "No command heard")
+        await lis.wait_unmuted(q)
         if text:
             last = text
         if kind == "tap" and not text:
@@ -365,8 +362,7 @@ async def window(lis, q, fu, n, why, log=print, wait=None):
     if not rings and (is_noise(text) or (is_closer(text) and not answer)):
         log(f"follow-up window: heard {_said(text)!r} ({'closer' if is_closer(text) else 'noise'}); closed quietly")
         return None
-    lis.in_capture = True            # handled like a command: timers wait until it is answered
-    return "voice", text
+    return "voice", text             # in_capture is off again: the wake word or a tap can cut the reply, as after a wake word
 
 
 async def _tap_turn(lis, q, log=print):
@@ -381,8 +377,9 @@ async def _tap_turn(lis, q, log=print):
     except Exception as e:
         log(f"tap after follow-up: capture failed ({type(e).__name__}: {e})")
         text = None
-    if text is None:
+    finally:
         lis.in_capture = False
+    if text is None:
         lis.vs.set("error", hint="No command heard")
         return None
     return "tap", text

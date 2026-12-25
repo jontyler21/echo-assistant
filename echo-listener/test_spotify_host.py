@@ -1,5 +1,6 @@
 """Tests for spotify_host.py with the Spotify Web API and the local control port mocked.
 Run: python3 -m unittest test_spotify_host -v   (no network, no credentials)"""
+import http.client
 import json
 import os
 import stat
@@ -32,6 +33,38 @@ class FakeHTTP:
 
     def find(self, method, part):
         return [c for c in self.calls if c[0] == method and part in c[1]]
+
+
+class NoNetwork(unittest.TestCase):
+    """Spotify that cannot be reached is a SpotifyError with words to say, as the callers (voice, phone remote) expect."""
+
+    def setUp(self):
+        sh._dev_cache.clear()
+        self.addCleanup(sh._dev_cache.clear)
+        self.calls = []
+
+        def http(method, url, data=None, headers=None, timeout=6.0):
+            self.calls.append(url)
+            raise self.error
+        for p in (mock.patch.object(sh, "_http", http), mock.patch.object(sh, "_local", lambda *a, **k: {}),
+                  mock.patch.object(sh, "client_id", lambda: "abc123"),
+                  mock.patch.object(sh, "_load_token", lambda: {"access_token": "a1", "expires_at": self.expires, "refresh_token": "r"})):
+            p.start()
+            self.addCleanup(p.stop)
+
+    def test_every_call(self):
+        for self.error in (TimeoutError("timed out"), ConnectionResetError(), http.client.RemoteDisconnected()):
+            for self.expires in (time.time() + 3000, 0):              # the call itself, the sign-in refresh
+                for call in (sh.pause, sh.next_track, sh.now_playing):
+                    with self.assertRaisesRegex(sh.SpotifyError, "did not answer"):
+                        call()
+
+    def test_a_command_that_may_have_arrived_is_not_sent_again(self):
+        self.error, self.expires = TimeoutError("timed out"), time.time() + 3000
+        sh._dev_cache[sh.DEVICE_NAME] = ("dev42", time.time())
+        with self.assertRaises(sh.SpotifyError):
+            sh._player("POST", "/me/player/next")
+        self.assertEqual(len(self.calls), 1)
 
 
 class Base(unittest.TestCase):

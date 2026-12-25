@@ -55,6 +55,38 @@ class Match(unittest.TestCase):
             self.assertEqual(e.match(t), (None, None), t)
 
 
+class AddedWhileScoring(unittest.TestCase):
+    """The voice thread changes the watches while the audio thread goes through them: neither may undo the other."""
+
+    def ears(self, during):
+        got = {}
+
+        ears = e.Ears(lambda t: None, scorer=lambda block: vec(), path=os.devnull)
+        ears.sounds = {}
+        fires = ears._fires
+
+        def slow(*a):                      # a request that arrives while one watch is being looked at
+            ears._fires = fires
+            t = threading.Thread(target=lambda: got.update(said=during(ears)))
+            t.start()
+            t.join(0.2)
+            got["thread"] = t
+            return fires(*a)
+        ears._fires = slow
+        ears.watchers = [{"kind": "classes", "ids": [0], "mode": "start", "hits": [], "seen": 0, "last": 0.0, "until": ears.clock() + 60, "say": "x"}]
+        ears.process(QUIET)
+        got["thread"].join(2)
+        return ears
+
+    def test_a_new_watch_is_kept(self):
+        ears = self.ears(lambda x: x.handle("tell", {"phrase": "tell me when the smoke alarm goes off"}))
+        self.assertEqual(len(ears.watchers), 2)
+
+    def test_a_cancel_is_kept(self):
+        ears = self.ears(lambda x: x.handle("cancel", {}))
+        self.assertEqual(ears.watchers, [])
+
+
 class Watches(unittest.TestCase):
     def setUp(self):
         t = tempfile.TemporaryDirectory()

@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import base64
 import hashlib
+import http.client
 import json
 import os
 import re
@@ -48,6 +49,10 @@ class SpotifyError(Exception):
     """Has a speakable message."""
 
 
+class NoAnswer(SpotifyError):
+    """Spotify could not be reached, or did not answer in time: the command may still have arrived."""
+
+
 # ------------------------------------------------------------------ plumbing (mockable)
 import threading as _threading
 _conns = {}   # host -> kept-alive HTTPSConnection (saves a TLS handshake, ~0.1 s, per Web API call)
@@ -60,7 +65,6 @@ def _http_keepalive(method, url, body, headers, timeout):
 
 
 def _http_keepalive_locked(method, url, body, headers, timeout):
-    import http.client
     u = urllib.parse.urlsplit(url)
     key = u.netloc
     path = u.path + ("?" + u.query if u.query else "")
@@ -107,6 +111,14 @@ def _http(method, url, data=None, headers=None, timeout=6.0):
             return e.code, json.loads(raw) if raw else None
         except ValueError:
             return e.code, None
+
+
+def _web(method, url, **kw):
+    """_http() to Spotify itself: no network is a SpotifyError like every other failure."""
+    try:
+        return _http(method, url, **kw)
+    except (OSError, http.client.HTTPException) as e:
+        raise NoAnswer("Spotify did not answer.") from e
 
 
 def _local(method, path, timeout=0.8):
@@ -157,7 +169,7 @@ def access_token():
     tok = _load_token()
     if tok.get("access_token") and tok.get("expires_at", 0) > time.time() + 30:
         return tok["access_token"]
-    st, js = _http("POST", ACCOUNTS + "/api/token", {
+    st, js = _web("POST", ACCOUNTS + "/api/token", data={
         "grant_type": "refresh_token", "refresh_token": tok.get("refresh_token", ""),
         "client_id": client_id()})
     if st != 200 or not js or "access_token" not in js:
@@ -177,7 +189,7 @@ def _api(method, path, params=None, body=None):
     if method in ("PUT", "POST"):
         data = json.dumps(body).encode() if body is not None else b""
         hdr["Content-Type"] = "application/json"
-    st, js = _http(method, url, data=data, headers=hdr)
+    st, js = _web(method, url, data=data, headers=hdr)
     if st == 429:
         raise SpotifyError("Spotify is rate limiting us. Try again in a minute.")
     if st == 401:
@@ -213,6 +225,8 @@ def _player(method, path, body=None):
     """A /me/player call on our device; a cached device id that went stale is refreshed once."""
     try:
         return _api(method, path, {"device_id": device_id()}, body)
+    except NoAnswer:
+        raise                    # not a stale id, and sent again a "next" could skip two songs
     except SpotifyError:
         if DEVICE_NAME not in _dev_cache:
             raise
@@ -946,6 +960,8 @@ def now_playing() -> str:
         return ("Playing " if st.get("playing") else "Paused on ") + what + "."
     try:
         js = _api("GET", "/me/player/currently-playing")
+    except NoAnswer:
+        raise
     except SpotifyError:
         return "Nothing is playing."
     if not js or not js.get("item"):
