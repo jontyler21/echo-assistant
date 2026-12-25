@@ -60,16 +60,25 @@ def until(what, seconds, f):
         time.sleep(1)
 
 
-def interrupted(command, seconds):
-    """Start a command, press Ctrl-C while it works, and expect a readable end."""
+def interrupted(command, begins, seconds):
+    """Start a command, press Ctrl-C some seconds after it prints a line that begins with this, and expect a readable end."""
     p = subprocess.Popen([*SETUP, command], text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, start_new_session=True)
-    time.sleep(seconds)
-    if p.poll() is not None:
-        print(f"  (skipped: {command} was done within {seconds} s)")
+    out = ""
+    for line in p.stdout:
+        out += line
+        if line.startswith(begins):
+            time.sleep(seconds)
+            os.killpg(p.pid, signal.SIGINT)
+            break
+    out += p.stdout.read()
+    p.wait(60)
+    if p.returncode == 0:
+        print(f"  (skipped: {command} was done before it could be stopped)")
         return
-    os.killpg(p.pid, signal.SIGINT)
-    out = p.communicate(timeout=60)[0]
-    need("Traceback" not in out and "stopped" in out, f"{command}, stopped halfway, says so")
+    if "Traceback" in out or "stopped" not in out:
+        print(out)
+        need(False, f"{command}, stopped halfway, says so")
+    need(True, f"{command}, stopped halfway, says so")
 
 
 # ------------------------------------------------------------------ Home Assistant, as its own first pages do it
@@ -246,9 +255,9 @@ def install():
     models = WORK / "cache"
     (DATA / "models").parent.mkdir(parents=True, exist_ok=True)
     (DATA / "models").symlink_to(models)
-    interrupted("venvs", 2)
+    interrupted("venvs", "packages", 0.7)
     setup("venvs")
-    interrupted("models", 2)
+    interrupted("models", "download", 1)
     setup("models")
 
     step("install")
