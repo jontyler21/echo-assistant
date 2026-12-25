@@ -102,6 +102,25 @@ class TestParsing(unittest.TestCase):
         self.assertEqual(M("stop", {"music_playing": True})[0], "spotify.pause")
 
 
+class TestSpokenLengths(unittest.TestCase):
+    """The whole path from the words to the seconds: match() cleans the text before the length is read."""
+
+    def test_timer(self):
+        for said, sec in (("Set a timer for 1:30.", 90), ("set a timer for 1.5 hours", 5400), ("set a 2.5 minute timer", 150),
+                          ("set a pasta timer for 0.5 hours", 1800), ("set a timer for one hundred twenty minutes", 7200),
+                          ("set a timer for a hundred and five minutes", 6300), ("set a timer for twenty-five minutes", 1500)):
+            self.assertEqual(vc.match(said), ("timer.set", {"seconds": sec} | ({"name": "pasta"} if "pasta" in said else {})), said)
+
+    def test_a_length_that_is_not_clear_is_asked_again(self):
+        for said in ("set a timer for one thirty", "set a timer for 1 30"):
+            self.assertEqual(vc.match(said), ("timer.set", {"seconds": None}), said)
+
+    def test_sleep_timer(self):
+        for said, sec in (("stop the music in 1.5 hours", 5400), ("stop the music in 1 hour 30 minutes", 5400),
+                          ("stop the music in an hour and 15 minutes", 4500), ("stop the music in one hundred minutes", 6000)):
+            self.assertEqual(vc.match(said), ("spotify.sleep_timer", {"seconds": sec}), said)
+
+
 class TestTimers(Base):
     def test_set_several_named_and_left(self):
         r = self.rig()
@@ -305,6 +324,40 @@ class TestSleep(Base):
         self.assertIn("twenty minutes", r2.tm.handle("spotify.sleep_timer", {"seconds": "end_of_track"}))
         r2.tick(9999)
         self.assertEqual(r2.ev, [])
+
+
+class TestTheRightTimer(Base):
+    def test_a_name_inside_another_word_is_not_that_timer(self):
+        r = self.rig()
+        r.tm.set(600, "steak")
+        self.assertEqual(r.tm.handle("timer.cancel", {"name": "tea"}), "I have no tea timer.")
+        self.assertEqual([t["name"] for t in r.tm.timers], ["Steak"])
+
+    def ringing(self):
+        r = self.rig()
+        r.tm.set(5)
+        r.tm.set(600, "pasta")
+        r.clock.t += 6
+        asyncio.run(r.tm.tick())
+        self.assertEqual([t["name"] for t in r.tm.ringing()], ["Timer 1"])
+        return r
+
+    def test_cancel_without_a_name_means_the_one_that_rings(self):
+        r = self.ringing()
+        self.assertEqual(r.tm.handle("timer.cancel", {}), "Timer stopped.")
+        self.assertEqual([(t["name"], t["state"]) for t in r.tm.timers], [("Pasta", "running")])
+
+    def test_also_when_the_tap_or_the_wake_word_has_just_silenced_it(self):
+        r = self.ringing()
+        r.tm.ack(release=False)          # what on_tap() does
+        self.assertEqual(r.tm.handle("timer.cancel", {}), "Timer stopped.")
+        self.assertEqual([t["name"] for t in r.tm.timers], ["Pasta"])
+        self.assertEqual(r.tm.handle("timer.cancel", {}), "Pasta timer canceled.")      # asked again: the other one
+
+    def test_add_without_a_name_restarts_the_one_that_rings(self):
+        r = self.ringing()
+        self.assertEqual(r.tm.handle("timer.add", {"seconds": 120}), "Timer 1: 2 minutes left.")
+        self.assertEqual({t["name"]: t["state"] for t in r.tm.timers}, {"Timer 1": "running", "Pasta": "running"})
 
 
 if __name__ == "__main__":

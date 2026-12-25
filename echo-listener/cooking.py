@@ -32,6 +32,8 @@ import re
 import time
 import urllib.request
 
+import echo_names
+
 KITCHEN_DIR = os.path.expanduser(os.environ.get("ECHO_KITCHEN_DIR", "~/.local/share/echo-kitchen"))
 DEFAULT_SERVINGS = int(os.environ.get("ECHO_COOKING_SERVINGS", "2") or 2)
 RECIPE_URL = os.environ.get("ECHO_RECIPE_URL", "http://127.0.0.1:5101")   # the bridge's local-only port
@@ -405,15 +407,9 @@ def _conv_reply(qs, frm_raw, to_raw, item=None):
 
 def find_ingredient(recipe, name):
     name = re.sub(r"^(?:the|of|some) ", "", name.lower().strip())
-    items = [i.get("item", "").lower() for i in recipe.get("ingredients", [])]
-    for i, it in enumerate(items):
-        if name == it:
-            return recipe["ingredients"][i]
-    for i, it in enumerate(items):
-        if name in it or (len(it) > 3 and it in name):
-            return recipe["ingredients"][i]
-    close = difflib.get_close_matches(name, items, n=1, cutoff=0.7)
-    return recipe["ingredients"][items.index(close[0])] if close else None
+    items = recipe.get("ingredients", [])
+    i = echo_names.find(name, [x.get("item", "") for x in items], cutoff=0.7, inner=4)
+    return None if i is None else items[i]
 
 
 # ------------------------------------------------------------------ storage

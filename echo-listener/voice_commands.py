@@ -59,9 +59,13 @@ LETTERS = {"a": "a", "ay": "a", "eh": "a", "b": "b", "be": "b", "bee": "b", "c":
            "eff": "f", "ff": "ff", "effs": "f"}
 
 
+_HALF_NUM = re.compile(r"\b(\d{1,3})\.5(?=[ -]?(?:hours?|hrs?|minutes?|mins?|seconds?|secs?)\b)")     # "1.5 hours"
+
+
 def normalize(text: str) -> str:
     """lower case, wake word gone, contractions opened, punctuation gone, single spaces."""
     t = WAKE_RE.sub("", (text or "").replace("’", "'").replace("‘", "'")).lower()
+    t = _HALF_NUM.sub(lambda m: f"{m[1]} and a half" if int(m[1]) else "half an", t)   # before the point is dropped
     t = t.replace("%", " percent ").replace("-", " ")
     t = re.sub(r"\bfullscreen\b", "full screen", t)
     t = re.sub(r"\b(what|where|who|how|when|that|it|there|here|this|whats|let)'s\b",
@@ -488,18 +492,16 @@ def parse_number(s: str | None):
         return int(s)
     if s in ("half a", "half an"):
         return 0.5
-    total = 0
-    found = False
-    for w in s.split():
-        if w in NUM_WORDS:
-            total += NUM_WORDS[w]
-            found = True
-        elif w.isdigit():
-            total += int(w)
-            found = True
-        else:
-            return None
-    return total if found else None
+    m = re.fullmatch(r"(?:(?P<h>\w+) )?hundred(?: (?:and )?(?P<rest>.+))?", s)
+    if m:
+        h, rest = parse_number(m["h"] or "one"), parse_number(m["rest"] or "zero")
+        return h * 100 + rest if h is not None and rest is not None and 1 <= h <= 9 and rest < 100 else None
+    vals = [NUM_WORDS[w] if w in NUM_WORDS else int(w) if w.isdigit() else None for w in s.split()]
+    if None in vals or not 1 <= len(vals) <= 2:
+        return None
+    if len(vals) == 2 and not (vals[0] in (0, *range(20, 100, 10)) and 1 <= vals[1] <= 9):
+        return None               # "thirty five" and "oh five" are one number; "one thirty" is not
+    return sum(vals)
 
 
 def parse_duration(s: str):
@@ -518,7 +520,7 @@ def parse_duration(s: str):
     if m:
         n = parse_number(m.group("n"))
         if n is None:
-            return None
+            return parse_timer_duration(t)      # "1 hour 30 minutes", "1 and a half hours"
         if t.endswith("and a half") or t.endswith("and half"):
             n += 0.5
         u = m.group("u")
@@ -534,12 +536,16 @@ _DUR_UNIT_RE = r"\b(?:hours?|hrs?|minutes?|mins?|seconds?|secs?)\b"
 _DUR_UNIT = r"(?P<u>hours?|hrs?|minutes?|mins?|seconds?|secs?)"
 
 
+def _open_clock(s: str) -> str:
+    """'1:30' -> '1 minutes 30 seconds': the length of a timer, not a time of day ('1:30 pm' stays)."""
+    return re.sub(r"\b(\d+)\s*:\s*(\d{2})\b(?!\s*[ap]\.?m\b)", lambda m: f"{m[1]} minutes {int(m[2])} seconds", s, flags=re.I)
+
+
 def parse_timer_duration(s: str):
     """Timer length in seconds, or None. Understands 'ten minutes', '90 seconds', 'an hour and a half',
     '1 hour 15 minutes', 'two and a half minutes', 'half an hour', 'ten minute' and a bare number
     (minutes). Longer than 24 h or zero is None. parse_duration() (sleep timer) does the simple cases."""
-    t = re.sub(r"\b(\d+)\s*:\s*(\d{2})\b", lambda m: f"{m.group(1)} minutes {int(m.group(2))} seconds", s or "")
-    t = normalize(t)
+    t = normalize(_open_clock(s or ""))
     t = re.sub(r"^(?:for |of |in |another |the next |only |about |around |like |just )+", "", t)
     t = re.sub(r"(?: from now| more| please)+$", "", t).strip()
     if not t:
@@ -562,7 +568,7 @@ def parse_timer_duration(s: str):
         n = parse_number(t)
         return _dur_ok(int(n * 60)) if n is not None and 0 < n <= 180 else None
     total, pos, found = 0.0, 0, False
-    pat = re.compile(r"\s*(?:and\s+)?(?:(?P<half>half an?)|(?P<n>[a-z0-9]+(?: [a-z]+)?)) " + _DUR_UNIT + r"(?: and (?:a )?half)?")
+    pat = re.compile(r"\s*(?:and\s+)?(?:(?P<half>half an?)|(?P<n>[a-z0-9]+(?: hundred(?: (?:and )?[a-z0-9]+)?)?(?: [a-z]+)?)) " + _DUR_UNIT + r"(?: and (?:a )?half)?")
     while pos < len(t):
         m = pat.match(t, pos)
         if not m:
@@ -759,6 +765,8 @@ def parse_play_query(q: str) -> dict:
 def match(transcript: str, ctx: dict | None = None):
     """-> (intent, args) or (None, {}) when the phrase belongs to Home Assistant / nobody."""
     ctx = ctx or {}
+    if re.search(r"\btimer\b", transcript or "", re.I):
+        transcript = _open_clock(transcript)        # before the colon is dropped
     s = strip_fillers(canonical(transcript))
     if not s:
         return None, {}
