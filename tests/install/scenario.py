@@ -202,7 +202,7 @@ def answered(text, name, check, what):
                 return
             time.sleep(1)
         print(f"  attempt {attempt + 1} of \"{text}\" had no result. The listener's log of it:")       # a later attempt may pass; the reason must not be lost
-        print(journal(start, "short-precise"), flush=True)
+        print(journal(start, "short-precise") + f"  timers now: {[(t['name'], t['total']) for t in timers()]}", flush=True)
     need(False, f"\"{text}\": {what}")
 
 

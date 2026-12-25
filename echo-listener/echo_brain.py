@@ -16,6 +16,7 @@ import os
 import re
 
 import echo_local_tier
+import voice_commands
 
 ENABLED = os.environ.get("ECHO_BRAIN", "off").strip().lower() in ("1", "on", "true", "yes")
 TIMEOUT_S = float(os.environ.get("ECHO_BRAIN_TIMEOUT_S", "4"))        # one decision; slower = the old lanes answer
@@ -263,6 +264,10 @@ _SECOND = re.compile(r"(?:\b(?:and|then|also|plus)\b|[,;])\s+(?:then |also |plea
 
 
 def decide(post, text, history=(), now=None, facts=()):
+    return exact_times(text, choose(post, text, history, now, facts))
+
+
+def choose(post, text, history=(), now=None, facts=()):
     calls = _decide(post, text, history, now, facts)
     if len(calls) == 1 and calls[0].name not in ("ignore", "answer", "ask_claude", "web_search") and _SECOND.search(text):
         try:      # was a second request dropped? Only a fuller answer that keeps the first choice counts.
@@ -271,6 +276,48 @@ def decide(post, text, history=(), now=None, facts=()):
                 return more
         except (Bad, OSError):
             pass
+    return calls
+
+
+_UNITS = {"h": 3, "m": 2, "s": 1}
+_UNIT = re.compile(r"(?:hours?|hrs?|minutes?|mins?|seconds?|secs?)")
+TIMED = {("timer", "set"), ("timer", "add"), ("music", "sleep")}
+
+
+def durations(text):
+    """The lengths of time in a sentence, in seconds, in order: "ten minutes and then half an hour" -> [600, 1800]."""
+    words, out, i = [w for w in voice_commands.normalize(text).split() if w not in ("more", "extra")], [], 0
+    while i < len(words):
+        for j in range(min(len(words), i + 9), i, -1):
+            span = words[i:j]
+            units = [_UNITS[w[0]] for w in span if _UNIT.fullmatch(w)]
+            # one length goes from large to small (an hour and ten minutes); ten minutes and five minutes are two
+            if not units or any(a <= b for a, b in zip(units, units[1:])) or (j < len(words) and _UNIT.fullmatch(words[j])):
+                continue
+            if (sec := voice_commands.parse_timer_duration(" ".join(span))) and sec > 1:         # "a second timer", "wait a second"
+                out.append(sec)
+                i = j
+                break
+        else:
+            i += 1
+    return out
+
+
+def exact_times(text, calls):
+    """Small models choose the right action and then get the sum wrong: "twenty minutes" became 20 or 120 seconds. The words say how long, so
+    a length that nobody said is replaced by the one that was, as long as it is clear which one belongs to which action."""
+    timed = [c for c in calls if (c.name, c.args.get("action")) in TIMED and c.args.get("seconds")]
+    said = durations(text)
+    if len(said) != len(timed) or re.search(r"\d:\d\d", text):       # 2:30 may be a length or a time of day
+        return calls
+    wrong = []
+    for c in timed:
+        if c.args["seconds"] in said:
+            said.remove(c.args["seconds"])
+        else:
+            wrong.append(c)
+    for c, sec in zip(wrong, said):
+        c.args["seconds"] = sec
     return calls
 
 

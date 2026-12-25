@@ -118,6 +118,40 @@ class Decide(unittest.TestCase):
         self.assertEqual(len(B.finish([C("music", {"action": "next"})] * 9)), B.MAX_CALLS)
 
 
+class Lengths(unittest.TestCase):
+    """The words say how long a timer runs; the model's sum is not trusted."""
+
+    def test_lengths_in_a_sentence(self):
+        for text, want in (("Set a timer for the rice for twenty minutes and one for the eggs for seven minutes.", [1200, 420]),
+                           ("an hour and a half for the roast, 12 minutes for the rolls", [5400, 720]), ("an hour and twenty minutes", [4800]),
+                           ("a forty-five second timer", [45]), ("3 and a half minutes", [210]), ("a quarter of an hour", [900]),
+                           ("three minutes thirty seconds", [210]), ("five more minutes", [300]), ("twenty minutes and a half hour", [1200, 1800]),
+                           ("ten minutes and five minutes", [600, 300]), ("set a second timer for five minutes", [300]), ("a timer for the eggs", []),
+                           ("how much time is left", [])):
+            self.assertEqual(B.durations(text), want, text)
+
+    def set(self, text, *timers):
+        got = B.decide(Post(reply(*(("timer", {"action": "set", "seconds": s, "name": n}) for n, s in timers))), text)
+        return [(c.args["name"], c.args["seconds"]) for c in got]
+
+    def test_a_wrong_sum_is_corrected(self):
+        both = "Set a timer for the rice for twenty minutes and one for the eggs for seven minutes."
+        want = [("rice", 1200), ("eggs", 420)]
+        for rice, eggs in ((1200, 420), (20, 7), (120, 420), (20, 420), (1200, 7)):
+            self.assertEqual(self.set(both, ("rice", rice), ("eggs", eggs)), want)
+        self.assertEqual(self.set(both, ("eggs", 420), ("rice", 20)), want[::-1])          # the other way round
+        self.assertEqual(self.set("rice and eggs, both ten minutes, no, rice ten minutes and eggs ten minutes", ("rice", 600), ("eggs", 10)), [("rice", 600), ("eggs", 10)])
+
+    def test_unclear_lengths_stay_as_the_model_chose(self):
+        self.assertEqual(self.set("a timer for the eggs until 2:30", ("eggs", 900)), [("eggs", 900)])
+        self.assertEqual(self.set("the same timer again for the eggs", ("eggs", 420)), [("eggs", 420)])
+
+    def test_adding_time_and_the_music_timer(self):
+        for text, call, want in (("add ten minutes to the rice", ("timer", {"action": "add", "seconds": 10, "name": "rice"}), 600),
+                                 ("turn the music off in twenty five minutes", ("music", {"action": "sleep", "seconds": 25}), 1500)):
+            self.assertEqual(B.decide(Post(reply(call)), text)[0].args["seconds"], want)
+
+
 class Turn(unittest.TestCase):
     def setUp(self):
         self.logs = []
