@@ -1561,6 +1561,7 @@ class Listener:
     fu = None       # echo_followup.FollowUp, built on first use (see followup())
     wake_meta = None      # echo_wakelog: levels and context of the current wake (no audio), written after the turn
     det_score = None      # echo_wakelog: score fields of the last Detection event (patched wake container)
+    wake_whole = ()       # like wake_ring, but long enough for the whole "Hey Jarvis": capture() takes it (memory only)
     gate_pcm = None       # wake STT gate: the ~1.6 s of mic audio before this wake (memory only, dropped after the check)
     last_tts_end = None   # monotonic time the Echo's last reply ended (for the wake log's since_tts_s)
     in_followup = False   # a follow-up window is listening (a tap then starts a tap session)
@@ -2294,6 +2295,7 @@ class Listener:
             loud_at = None
             ring = collections.deque(maxlen=PREROLL_CHUNKS)
             lvl_ring = collections.deque(maxlen=int(round(1.0 / CHUNK_S)))   # wake log: ~1 s, memory only, never stored
+            whole = collections.deque(maxlen=echo_wakegate.ring_chunks(CHUNK_S) if echo_wakegate is not None else 0)     # memory only
             gate_ring = (collections.deque(maxlen=echo_wakegate.ring_chunks(CHUNK_S))   # wake STT gate: memory only
                          if WAKEGATE != "off" and echo_wakegate is not None else None)
             while not det.done():
@@ -2314,6 +2316,7 @@ class Listener:
                 if item is None:
                     raise EOFError("mic source ended")
                 ring.append(item)
+                whole.append(item)
                 chunk = item[1]
                 if WAKELOG:
                     lvl_ring.append(chunk)
@@ -2333,7 +2336,7 @@ class Listener:
             self.t_wake = time.monotonic()
             if WAKEGATE != "on":      # gate on: the flash waits for the gate (a rejected wake shows nothing)
                 self.vs.set("wake")       # first thing: the screen flash should be instant
-            self.wake_ring = list(ring)
+            self.wake_ring, self.wake_whole = list(ring), list(whole)
             if gate_ring is not None:
                 self.gate_pcm = b"".join(gate_ring)
                 gate_ring.clear()
@@ -2479,7 +2482,7 @@ class Listener:
         self.vs.set("wake")
         self.via_tap = True
         self.start_wait = TAP_START_WAIT
-        self.wake_ring = []
+        self.wake_ring, self.wake_whole = [], []
         self.lat = {"t_wake": self.t_wake, "tap": True}
         log(f"TAP: listening without the wake word (fed {fed / RATE:.2f}s; floor rms {self.noise_floor():.0f})")
 
@@ -2490,6 +2493,17 @@ class Listener:
                 if WAKELOG:     # wake score from the patched wake container; None fields with the stock image
                     self.det_score = echo_wakelog.score_fields(d)
                 return d.get("name"), d.get("timestamp")
+
+    async def window_text(self, whole, ring, win):
+        """(transcript of what was said around the wake detection, does it come from the longer audio?). The 0.4 s in ring begin
+        in the middle of "Jarvis", and the speech model writes that half as another word ("Harvest, cancel all timers"). So it
+        gets the whole phrase, and what follows the phrase is the command. If the phrase is not in the transcript, nothing tells
+        where the command begins: then ring is used."""
+        if len(whole) > len(ring):
+            text = echo_wakegate.after(await transcribe(b"".join([c for _, c in whole] + win)))
+            if text is not None:
+                return text, True
+        return await transcribe(b"".join([c for _, c in ring] + win)), False
 
     async def capture(self, q):
         """Starts at the wake detection. Energy VAD on the live stream; audio from the speech
@@ -2511,6 +2525,8 @@ class Listener:
         win = []                  # every chunk inside the ack window (speech said over the ack is kept)
         post = []                 # chunks after the window, before the speech start
         ring = list(self.wake_ring)
+        whole, self.wake_whole = list(self.wake_whole), ()
+        whole_used = False        # the audio for the speech model begins before "Hey Jarvis": see window_text()
         rescue, rescue_used, use_win = None, False, False     # window rescue (WINDOW_STT)
         win_heard = ""            # the window transcript, kept in case the final one loses the words
         pre = collections.deque((c for _, c in self.wake_ring), maxlen=PREROLL_CHUNKS)
@@ -2523,6 +2539,12 @@ class Listener:
         t_start = last_loud = 0.0
         captured = 0
         spec, spec_sent = None, -1      # speculative transcription of the audio so far
+
+        def command_of(text):
+            return (echo_wakegate.after(text) or text) if whole_used else text
+
+        async def transcribe_command(audio):
+            return command_of(await transcribe(audio))
 
         def drop_spec():
             nonlocal spec
@@ -2582,20 +2604,20 @@ class Listener:
                             # the window just closed: was anything said in it (or straight after "Jarvis")?
                             ring_loud = any(l > start_thr for l in (rms(c) for _, c in ring[-2:]))
                             if ring_loud or any(l > start_thr for _, l, _ in win):
-                                audio = b"".join([c for _, c in ring] + [c for _, _, c in win])
-                                rescue = asyncio.ensure_future(transcribe(audio))
+                                rescue = asyncio.ensure_future(self.window_text(whole, ring, [c for _, _, c in win]))
                             else:
                                 rescue_used = True     # a quiet window: nothing to look at
                     rescued = False
                     if rescue is not None and not rescue_used and (rescue.done() or loud_run >= 2):
                         rescue_used = True
                         try:
-                            heard = await asyncio.wait_for(asyncio.shield(rescue), 1.5)
+                            heard, whole_used = await asyncio.wait_for(asyncio.shield(rescue), 1.5)
                         except Exception as e:
                             heard = ""
                             log(f"window transcription failed ({type(e).__name__})")
                         use_win = bool(window_words(heard))
                         win_heard = heard if use_win else ""
+                        whole_used = whole_used and use_win
                         log(f"window audio: {T(heard)!r} -> {'speech in the window' if use_win else 'wake word/ack only'}")
                         rescued = use_win and loud_run < 2
                     if loud_run >= getattr(self, "start_run", 2) or rescued:   # start_run: follow-up window (3)
@@ -2604,7 +2626,8 @@ class Listener:
                         if use_win:
                             # the command began in the window (or right after "Jarvis"): send all of it;
                             # strip_ack()/window_words() remove the wake word and the "Yes"
-                            send = [c for _, c in ring] + [c for _, _, c in win] + [c for _, _, c in post]
+                            before = whole if whole_used else ring
+                            send = [c for _, c in before] + [c for _, _, c in win] + [c for _, _, c in post]
                             loud = [x for x in win + post if x[1] >= stop_thr]
                             if rescued:
                                 firsts = [x[0] for x in win + post if x[1] > start_thr]
@@ -2612,7 +2635,7 @@ class Listener:
                                 last_loud = loud[-1][0] if loud else t_start
                                 quiet = sum(1 for x in post if x[0] > last_loud)
                             saw_chime = True    # words confirmed: never dropped as a wake-word tail
-                            log(f"speech began in the ack window: {(len(ring) + len(win)) * CHUNK_S:.2f}s "
+                            log(f"speech began in the ack window: {(len(before) + len(win)) * CHUNK_S:.2f}s "
                                 f"of wake/ack audio kept")
                         elif win and t - blank[1] < 0.3 and any(l > start_thr for _, l, _ in win[-3:]):
                             # speech that began over the ack (loud at the end of the window, and the start
@@ -2661,7 +2684,7 @@ class Listener:
                     need = DANGLE_S       # it stopped on "some", "the", "play" ...: more is coming
                 if spec is None and quiet >= SPEC_QUIET and spoken >= SPEC_MIN_SPEECH:
                     spec_sent = ws.sent   # the final audio would be exactly this plus gap[:3]
-                    spec = asyncio.ensure_future(transcribe(b"".join(ws.buf + gap[:3])))
+                    spec = asyncio.ensure_future(transcribe_command(b"".join(ws.buf + gap[:3])))
                 early = None
                 if (EARLY_END and spec is not None and spec.done() and not spec.cancelled()
                         and spec.exception() is None and spoken >= EARLY_MIN_SPEECH
@@ -2699,7 +2722,7 @@ class Listener:
                     if text is None:
                         for c in gap[:3]:
                             await ws.send(c)
-                        text = await ws.finish()
+                        text = command_of(await ws.finish())
                     if use_win:
                         fb = window_fallback(text, win_heard)
                         if fb is not text:
@@ -2723,7 +2746,8 @@ class Listener:
                         f"{time.monotonic() - self.t_voice_end:.2f}s after end of speech)")
                     self.lat.update(stt_ms=(time.monotonic() - t0) * 1000, stt=src)
                     if self.want_audio:
-                        self.last_cmd_pcm = b"".join(ws.buf)   # a voice message: this command's audio, memory only
+                        extra = len(whole) - len(ring) if whole_used else 0        # nothing from before the wake word in a message
+                        self.last_cmd_pcm = b"".join(ws.buf)[extra * CHUNK_BYTES:]   # a voice message: this command's audio, memory only
                     return text
         finally:
             drop_spec()

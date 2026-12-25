@@ -60,16 +60,25 @@ def until(what, seconds, f):
         time.sleep(1)
 
 
-def interrupted(command, seconds):
-    """Start a command, press Ctrl-C while it works, and expect a readable end."""
+def interrupted(command, begins, seconds):
+    """Start a command, press Ctrl-C some seconds after it prints a line that begins with this, and expect a readable end."""
     p = subprocess.Popen([*SETUP, command], text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, start_new_session=True)
-    time.sleep(seconds)
-    if p.poll() is not None:
-        print(f"  (skipped: {command} was done within {seconds} s)")
+    out = ""
+    for line in p.stdout:
+        out += line
+        if line.startswith(begins):
+            time.sleep(seconds)
+            os.killpg(p.pid, signal.SIGINT)
+            break
+    out += p.stdout.read()
+    p.wait(60)
+    if p.returncode == 0:
+        print(f"  (skipped: {command} was done before it could be stopped)")
         return
-    os.killpg(p.pid, signal.SIGINT)
-    out = p.communicate(timeout=60)[0]
-    need("Traceback" not in out and "stopped" in out, f"{command}, stopped halfway, says so")
+    if "Traceback" in out or "stopped" not in out:
+        print(out)
+        need(False, f"{command}, stopped halfway, says so")
+    need(True, f"{command}, stopped halfway, says so")
 
 
 # ------------------------------------------------------------------ Home Assistant, as its own first pages do it
@@ -183,6 +192,7 @@ def answered(text, name, check, what):
     until("the Echo is quiet", 60, quiet)
     before = len(list((SIM / "heard").glob("*.wav")))
     for attempt in range(3):
+        start = int(time.time())
         say(text, f"{name}-{attempt}")
         end = time.monotonic() + 30
         while time.monotonic() < end:
@@ -191,7 +201,8 @@ def answered(text, name, check, what):
                 until("the Echo played an answer", 20, lambda: len(list((SIM / "heard").glob("*.wav"))) > before)
                 return
             time.sleep(1)
-    print(sh("journalctl", "--user", "-u", "echo-listener", "-n", "60", "--no-pager", "-o", "cat"))
+        print(f"  attempt {attempt + 1} of \"{text}\" had no result. The listener's log of it:")       # a later attempt may pass; the reason must not be lost
+        print(journal(start, "short-precise"), flush=True)
     need(False, f"\"{text}\": {what}")
 
 
@@ -201,8 +212,8 @@ def quiet():
     return not list((SIM / "say").glob("*.wav")) and (not sounds or time.time() - max(p.stat().st_mtime for p in sounds) > 14)
 
 
-def journal(since):
-    return sh("journalctl", "--user", "-u", "echo-listener", "--since", f"@{since}", "--no-pager", "-o", "cat")
+def journal(since, style="cat"):
+    return sh("journalctl", "--user", "-u", "echo-listener", "--since", f"@{since}", "--no-pager", "-o", style)
 
 
 def timers():
@@ -222,6 +233,10 @@ def edit(path, *changes):
 def compose(printed):
     """Run the docker compose command that install printed."""
     line = re.search(r"^- containers:\s+(docker compose .*)$", printed, re.M).group(1)
+    for wait in (10, 30, 60):           # a registry that hangs up is not what this test is about
+        if subprocess.run([*shlex.split(line.removesuffix(" up -d")), "pull", "--quiet"]).returncode == 0:
+            break
+        time.sleep(wait)
     sh(*shlex.split(line), *shlex.split(os.environ.get("ECHO_TEST_COMPOSE_ARGS", "")))
     return line
 
@@ -240,9 +255,9 @@ def install():
     models = WORK / "cache"
     (DATA / "models").parent.mkdir(parents=True, exist_ok=True)
     (DATA / "models").symlink_to(models)
-    interrupted("venvs", 2)
+    interrupted("venvs", "packages", 0.7)
     setup("venvs")
-    interrupted("models", 2)
+    interrupted("models", "download", 1)
     setup("models")
 
     step("install")

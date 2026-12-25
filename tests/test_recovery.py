@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """What the installer does when something goes wrong: stopped halfway, no service manager, broken environments, a second copy running, damaged files."""
-import fcntl, io, os, sys, unittest
+import fcntl, io, os, shutil, subprocess, sys, unittest
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from test_setup import GOOD, Base
+from test_setup import GOOD, ROOT, Base
 
 PHONE = '[phone_remote]\nenabled = true\npublic_origin = "https://pc.example.ts.net:8443"\nallowed_users = ["me@example.com"]\n'
 
@@ -189,6 +189,22 @@ fi''')
             self.go("venvs")
             self.assertEqual(self.made(), 1)
         self.assertEqual(self.m.run(python).stdout.strip(), "3.14")
+
+    def test_one_whose_packages_were_not_finished_is_made_again(self):
+        # uv takes a package that was half written when it was stopped for a complete one, so syncing again does not repair it
+        uv = (self.d / "bin/uv").read_text()
+        for stop in ('kill -INT "$PPID"; sleep 1', "exit 2", 'kill -KILL "$PPID"'):
+            with self.subTest(stop):
+                self.fake("uv", 'if [ "$1" = pip ]; then ' + stop + "; fi\n" + uv.split("\n", 1)[1])
+                r = subprocess.run([sys.executable, ROOT / "setup/echo_setup.py", "venvs"], capture_output=True, text=True, env={**os.environ, "ECHO_ASSISTANT_CONF": str(self.m.CONF)})
+                self.assertNotEqual(r.returncode, 0, r.stdout)
+                (self.d / "bin/uv").write_text(uv)
+                self.made()
+                self.assertIn("making it again", self.go("venvs"))
+                self.assertGreaterEqual(self.made(), 1)
+                self.go("venvs")
+                self.assertEqual(self.made(), 0)
+                shutil.rmtree(self.d / "data/venvs")
 
     def test_a_link_in_its_place_is_not_followed_and_not_removed(self):
         other = self.d / "precious"
