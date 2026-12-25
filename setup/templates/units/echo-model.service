@@ -1,0 +1,18 @@
+[Unit]
+Description=Echo assistant: the local model that decides what to do (127.0.0.1:@MODEL_PORT@)
+StartLimitIntervalSec=300
+StartLimitBurst=5
+
+[Service]
+ExecStart=@MODEL_COMMAND@
+# started means it has read its instructions: without a graphics card that takes a minute, and fixed phrases answer until then
+ExecStartPost=/usr/bin/python3 -I @ROOT@/setup/local_model.py warm @MODEL_PORT@
+TimeoutStartSec=900
+# speech recognition and the voice go first
+Nice=5
+NoNewPrivileges=yes
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=default.target

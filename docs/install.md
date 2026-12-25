@@ -66,6 +66,39 @@ Then it looks at the computer: free ports, disk space, processor, and whether `l
 About 1 GB. Every file is compared with a checksum, and one that does not match is not kept. A cut connection goes on where it stopped. You can stop
 any of these commands with Ctrl-C and run it again; `venvs` also repairs an environment that is broken.
 
+### A local model, if this computer can run one
+
+    python3 setup/echo_setup.py model
+
+This model decides what you want and which action to take, answers simple questions itself, and stays quiet when you were not talking to it. Without
+one, Jarvis understands a fixed set of phrases and what Home Assistant understands.
+
+The command looks at the memory, processor and graphics card, names what fits, and asks before it downloads anything. Then it tests the model
+here with 36 made-up requests, as the assistant would ask them; nothing is carried out. It switches the model on only if it picks the right actions
+fast enough. If one is too slow or too inaccurate, it tries the next smaller one. If none passes, it says so and changes nothing. You can do this step
+later, too.
+
+| This computer | What is tried first |
+|---|---|
+| NVIDIA, AMD or Intel Arc graphics card with 5 GB free | Nemotron 3.5 Bolt E4B (6.2 GB to download) |
+| such a card with 3 GB free | Gemma 4 E2B (3.3 GB) |
+| no such card, at least 8 GB of memory and 2 processor cores | Gemma 4 E2B |
+| less, or a processor without AVX2 (older than about 2013) | none: fixed phrases |
+
+What these limits rest on, from December 2026:
+
+- **Measured** on one computer with an Intel i5-12600KF and an NVIDIA RTX 3090 Ti. On the card a typical request took 0.1 to 0.2 seconds. Bolt E4B used 3.6 GB of
+  its memory and Gemma 4 E2B 1.7 GB. Gemma 4 E2B chose the right action for 21 of 22 requests in every run.
+- **Measured** on GitHub's test computers, with two cores, 16 GB of memory and no graphics card: Gemma 4 E2B took 0.9 to 2.2 seconds for a typical request and up to 7 for two timers at once.
+- **Imitated** on the same computer, by allowing the model fewer cores and less memory: 2, 4 and 6 cores, and computers with 8 and 16 GB. Gemma 4 E2B took
+  0.9 to 1.9 seconds for a typical request. Bolt E4B took 2 to 3.3 seconds and chose no better there, so without a graphics card it is only used if you ask for
+  it with `--choose nemotron-3.5-bolt-e4b`. A real small computer is probably slower than its imitation.
+- **Not tried:** AMD and Intel graphics cards, older or smaller NVIDIA cards, and AMD processors. The test on your computer decides there, as everywhere.
+- **No model is perfect at staying quiet.** With the follow-up microphone open, they took about a third of the remarks between people for a request. After "Hey Jarvis" this matters less.
+
+`model --show` only looks. `model --choose` takes another model than the one suggested. `model --test` runs all made-up requests against the
+running model. `model --off` goes back to the fixed phrases; run `install --start` after it.
+
 ## 4. Install
 
     python3 setup/echo_setup.py install --dry-run
@@ -133,7 +166,8 @@ Then say "Hey Jarvis, what time is it?"
 **Spotify.** Make an app at <https://developer.spotify.com/dashboard> with the redirect address `http://127.0.0.1:8793/callback`. Put
 `SPOTIFY_CLIENT_ID=...` in `~/.config/spotify-host/app.env`, then run `python3 echo-listener/spotify_host.py auth` once.
 
-**Local model.** Any server with an OpenAI-style interface and tool calling on this computer. Set the port and the model's name.
+**A model server of your own.** Instead of the `model` command: any server on this computer with an OpenAI-style interface and tool calling. Under
+`[local_model]` set `enabled = true`, `server = "own"`, the port and the model's name.
 
 **Claude.** Install Claude Code and sign in. Run `python3 tests/test_leak_real_cli.py` before you rely on it.
 
@@ -153,7 +187,8 @@ and scan the code. It holds the remote's key, so do not share a picture of it.
 After changing the settings: `python3 setup/echo_setup.py install --start`. It restarts the services and reloads the pages. It also says when Home
 Assistant needs a restart. After changing `lan_ip` or the folders, run the `docker compose` command it prints as well.
 
-After getting a new version of this folder: `venvs`, `models`, `install --start`, and the `docker compose` command.
+After getting a new version of this folder: `venvs`, `models`, `install --start`, and the `docker compose` command. If `install` says that the local
+model was not set up on this computer, run `model` again.
 
     python3 setup/echo_setup.py uninstall --dry-run
     python3 setup/echo_setup.py uninstall

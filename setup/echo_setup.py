@@ -5,6 +5,7 @@
   echo_setup.py check [--quiet]      are the settings complete and right?
   echo_setup.py venvs                Python packages, pinned with checksums (uses uv)
   echo_setup.py models               download the speech and voice models and check them
+  echo_setup.py model                find, test and set up a local model that suits this computer (--show: only look)
   echo_setup.py install [--dry-run] [--start] [--replace]
                                      write the configuration, pages and services; --start also starts them
   echo_setup.py doctor               is everything running?
@@ -43,6 +44,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "setup"))         # the services run this file with -I, which leaves its own folder out
 import downloads  # noqa: E402
+import local_model  # noqa: E402
 import prerequisites  # noqa: E402
 import probes  # noqa: E402
 import readiness  # noqa: E402
@@ -150,7 +152,7 @@ SCHEMA = {
     "home_assistant": {"run_container": _flag, "config_dir": _path, "weather_entity": _entity("weather"), "calendar_entity": _maybe(_entity("calendar")), "light_entity": _maybe(_entity("light")),
                        "notify_service": _maybe(_name), "climate": _climate},
     "assistant": {"spoken_ack": _text, "conversation": _flag, "followup_seconds": _num(3, 20), "spotify_device": _text, "keep_heard_text": _flag},
-    "local_model": {"enabled": _flag, "port": _num(1024, 65535), "model": _maybe(lambda v: None if re.fullmatch(r"[^\s,\"'$`\\]+", str(v)) else "must be the server's model name")},
+    "local_model": {"enabled": _flag, "server": lambda v: None if v in ("own", "builtin") else 'must be "own" or "builtin"', "port": _num(1024, 65535), "model": _maybe(lambda v: None if re.fullmatch(r"[^\s,\"'$`\\]+", str(v)) else "must be the server's model name")},
     "claude": {"enabled": _flag, "program": lambda v: None if isinstance(v, str) and re.fullmatch(r"[A-Za-z0-9._/~-]+", v) else "must be a program name or path", "show_sessions": _flag},
     "search": {"searxng_url": _maybe(_url("https?"))},
     "tv": {"enabled": _flag, "remote_entity": _maybe(_entity("remote")), "player_entity": _maybe(_entity("media_player")), "name": _text, "ip": _maybe(_ip), "mac": _maybe(_mac), "youtube_handle": _text, "disney_profile": _label},
@@ -194,6 +196,9 @@ def load():
                 bad.append(f"[{sec}] {k} {why}")
             elif not off and k in NEEDED_WHEN_ON.get(sec, ()) and v in ("", []):
                 bad.append(f"[{sec}] {k} is needed when enabled = true")
+    lm = cfg["local_model"]
+    if lm["enabled"] is True and lm["server"] == "builtin" and local_model.read_note(CONF).get("model") != lm["model"]:
+        bad.append("[local_model] this model was not set up on this computer; run: python3 setup/echo_setup.py model")
     try:                                            # find-echo's note: the Echo moved from the address in the settings to another
         moved = json.loads((CONF / "echo-moved.json").read_text())
         if moved["from"] == cfg["echo"]["ip"] and not _ip(moved["to"]):
@@ -240,6 +245,7 @@ def environment(cfg):
     tv, dog, pr, lm, cl = cfg["tv"], cfg["dog_camera"], cfg["phone_remote"], cfg["local_model"], cfg["claude"]
     data, onoff = expand(h["data_dir"]), lambda b: "on" if b else "off"
     bark = dog["enabled"] and dog["bark_alerts"]
+    note = local_model.read_note(CONF) if builtin_model(cfg) else {}
     env = {
         "ECHO_ROOT": ROOT, "ECHO_DATA_DIR": data, "ECHO_ENV_FILE": CONF / "secrets.env", "ECHO_UID": os.getuid(), "ECHO_GID": os.getgid(), "ECHO_TIMEZONE": h["timezone"], "ECHO_TZ": h["timezone"], "ECHO_AGENDA_TZ": h["timezone"], "ECHO_WAKE_CONTAINER": "echo-assistant-openwakeword-1",
         "PATH": f"{Path.home()}/.local/bin:/usr/local/bin:/usr/bin:/bin",
@@ -252,7 +258,7 @@ def environment(cfg):
         "HA_ALERT_SERVICE": ha["notify_service"], "ECHO_CHIME": 1 if a["spoken_ack"] else 0, "ECHO_ACK_TEXT": a["spoken_ack"], "ECHO_CONVERSATION": onoff(a["conversation"]), "ECHO_FOLLOWUP_S": a["followup_seconds"],
         "ECHO_FOLLOWUP_MAX": 20, "ECHO_SPOTIFY_DEVICE": a["spotify_device"], "ECHO_WAKE_STT_GATE": "on", "ECHO_WAKE_GATE_TIMEOUT_S": "3.5", "ECHO_MEM": 0,
         "ECHO_LOCAL_TIER": onoff(lm["enabled"] or cl["enabled"]), "ECHO_LOCAL_CHAT": onoff(lm["enabled"]), "ECHO_BRAIN": onoff(lm["enabled"]), "ECHO_LOCAL_RESPECT_LEASE": "off",
-        "ECHO_LOCAL_ENDPOINTS": f"{lm['port']}:{lm['model'] or 'none'}", "ECHO_CLAUDE_DEADLINE_S": 15,
+        "ECHO_LOCAL_ENDPOINTS": f"{lm['port']}:{lm['model'] or 'none'}", "ECHO_CLAUDE_DEADLINE_S": 15, "ECHO_BRAIN_TIMEOUT_S": note.get("wait_s", 4),
         "BRIDGE_CLAUDE": onoff(cl["enabled"]), "BRIDGE_SESSIONS": onoff(cl["enabled"] and cl["show_sessions"]), "ECHO_LOG_TEXT": onoff(a["keep_heard_text"]), "ECHO_TTS_DISK_CACHE": f"{Path.home()}/.cache/echo-listener/tts" if a["keep_heard_text"] else "", "ECHO_HEARD_LOG": f"{Path.home()}/.local/state/echo-listener/heard.jsonl" if a["keep_heard_text"] else "", "CLAUDE_BIN": expand(cl["program"]) if cl["program"].startswith("~") else cl["program"],
         "ECHO_LOOKUP": onoff(cfg["search"]["searxng_url"]), "ECHO_SEARX_URL": cfg["search"]["searxng_url"],
         "TTS_PORT": 10201, "TTS_MODELS_DIR": f"{data}/models/tts", "ECHO_BARK_MODEL": f"{data}/models/yamnet/yamnet.tflite", "ECHO_BARK_PYTHON": f"{data}/venvs/bark/bin/python",
@@ -271,9 +277,23 @@ def environment(cfg):
     return {k: str(v) for k, v in env.items()}
 
 
+def builtin_model(cfg):
+    return cfg["local_model"]["enabled"] and cfg["local_model"]["server"] == "builtin"
+
+
+def model_command(cfg):
+    """echo-model.service's command line, or '' when that service is not wanted."""
+    note = local_model.read_note(CONF) if builtin_model(cfg) else {}
+    if not note:
+        return ""
+    folder = Path(expand(cfg["host"]["data_dir"])) / "models" / "llm"
+    return " ".join(local_model.server_args(folder, local_model.BY_ID[note["model"]], note["device"], cfg["local_model"]["port"], note["threads"]))
+
+
 def units_wanted(cfg):
     out = ["echo-listener.service", "echo-bridge.service", "echo-tts.service", "echo-adb.service", "echo-health.service", "echo-health.timer"]
     out += ["echo-autodim.service"] * cfg["echo"]["auto_dim"] + ["echo-find.service", "echo-find.timer"] * bool(cfg["echo"]["mac"])
+    out += ["echo-model.service"] * builtin_model(cfg)
     return out + ["echo-dog-camera.service"] * cfg["dog_camera"]["enabled"] + ["echo-phone-remote.service"] * cfg["phone_remote"]["enabled"]
 
 
@@ -297,7 +317,7 @@ def files_for(cfg, token):
     """-> {path: (bytes, mode)} for everything that depends only on the settings."""
     env = environment(cfg)
     data, www = Path(env["ECHO_DATA_DIR"]), Path(env["ECHO_HA_CONFIG_DIR"]) / "www"
-    names = env | {"ROOT": str(ROOT), "CONF": str(CONF), "DATA": str(data), "CLIMATE_ROWS": "".join(f"[\\'{c['entity']}\\',C]," for c in cfg["home_assistant"]["climate"])}
+    names = env | {"ROOT": str(ROOT), "CONF": str(CONF), "DATA": str(data), "MODEL_COMMAND": model_command(cfg), "MODEL_PORT": str(cfg["local_model"]["port"]), "CLIMATE_ROWS": "".join(f"[\\'{c['entity']}\\',C]," for c in cfg["home_assistant"]["climate"])}
     out = {CONF / "echo.env": ("# written by echo_setup.py from settings.toml; do not edit\n" + "".join(f'{k}="{v}"\n' for k, v in sorted(env.items())), 0o600)}
     for u in units_wanted(cfg):
         out[UNITS / u] = (fill((TEMPLATES / "units" / u).read_text(), names), 0o644)
@@ -421,7 +441,8 @@ def machine_problems(cfg):
     found = [readiness.processor_problem(), readiness.address_problem(env["ECHO_HOST_IP"])]
     if not (Path(env["ECHO_DATA_DIR"]) / "models").exists():       # the first time only: later the space is already used
         found.append(readiness.space_problem(env["ECHO_DATA_DIR"]))
-    return [p for p in found if p] + readiness.busy_ports(readiness.ports(env["ECHO_HOST_IP"], cfg["home_assistant"]["run_container"], cfg["phone_remote"]["enabled"], cfg["dog_camera"]["enabled"]))
+    return [p for p in found if p] + readiness.busy_ports(readiness.ports(env["ECHO_HOST_IP"], cfg["home_assistant"]["run_container"], cfg["phone_remote"]["enabled"], cfg["dog_camera"]["enabled"],
+                                                                                   cfg["local_model"]["port"] if "echo-model.service" in units_wanted(cfg) else None))
 
 
 def cmd_check(a):
@@ -519,7 +540,9 @@ def cmd_install(a):
     print(f"- containers:  docker compose --env-file {CONF / 'echo.env'} -f {TEMPLATES / 'compose.yaml'}{profile} up -d")
     if a.start:
         systemctl("enable", *on)
-        systemctl("restart", *on)           # in one call, so that systemd keeps the units' order
+        systemctl("restart", *[u for u in on if u != "echo-model.service"])           # in one call, so that systemd keeps the units' order
+        if "echo-model.service" in on:      # it reads its instructions first, up to a few minutes without a graphics card: nobody waits for that
+            systemctl("restart", "--no-block", "echo-model.service")
         print("- services: started")
         if any(data / "nginx" in p.parents for _w, p in todo):
             r = run("docker", "exec", "echo-assistant-nginx-1", "nginx", "-s", "reload")
@@ -662,6 +685,19 @@ def python_version(python):
     return run(python, "-I", "-c", "import sys; print('%d.%d' % sys.version_info[:2])").stdout.strip()
 
 
+def cmd_model(a):
+    cfg, bad = load()
+    bad = [b for b in bad if not b.startswith("[local_model]")]
+    if bad and not a.show:
+        raise Problem("fix the settings first:\n  " + "\n  ".join(bad))
+    try:
+        changed = local_model.command(a, cfg, CONF, write)
+    except local_model.Problem as e:
+        raise Problem(str(e)) from None
+    if changed and a.off:
+        print("The local model is off after: python3 setup/echo_setup.py install --start")
+
+
 def cmd_venvs(_a):
     cfg, data = data_folder()
     if bad := prerequisites.missing_uv():
@@ -741,7 +777,7 @@ def cmd_doctor(_a):
         say("the Echo's firewall rules are set", rules.isdigit() and int(rules) >= 12, "they come back within a minute of a restart")
         say("the microphone program is on the Echo", run(*adb, "shell", "test -x /data/local/tmp/echo-mic/spicap2").returncode == 0, "see docs/install.md")
     if cfg["local_model"]["enabled"]:
-        say(f"the local model answers on port {cfg['local_model']['port']}", port_open("127.0.0.1", cfg["local_model"]["port"]))
+        say(f"the local model answers on port {cfg['local_model']['port']}", port_open("127.0.0.1", cfg["local_model"]["port"]), "journalctl --user -u echo-model -n 30" if builtin_model(cfg) else "is your model server running?")
     print("ALL PASS" if not failed[0] else f"{failed[0]} failed")
     raise SystemExit(1 if failed[0] else 0)
 
@@ -797,11 +833,18 @@ def cmd_find_echo(_a):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
-    for name, f in (("init", cmd_init), ("check", cmd_check), ("venvs", cmd_venvs), ("models", cmd_models), ("install", cmd_install), ("doctor", cmd_doctor), ("find-echo", cmd_find_echo), ("uninstall", cmd_uninstall)):
+    for name, f in (("init", cmd_init), ("check", cmd_check), ("venvs", cmd_venvs), ("models", cmd_models), ("model", cmd_model), ("install", cmd_install), ("doctor", cmd_doctor), ("find-echo", cmd_find_echo), ("uninstall", cmd_uninstall)):
         p = sub.add_parser(name)
         p.set_defaults(func=f)
         if name == "check":
             p.add_argument("--quiet", action="store_true", help="print problems only, and do not look for programs")
+        if name == "model":
+            p.add_argument("--yes", action="store_true", help="accept what is suggested without asking")
+            p.add_argument("--choose", choices=list(local_model.BY_ID), help="try this one instead")
+            what = p.add_mutually_exclusive_group()
+            what.add_argument("--show", action="store_true", help="say what suits this computer, change nothing")
+            what.add_argument("--test", action="store_true", help="put every made-up request to the running model")
+            what.add_argument("--off", action="store_true", help="go back to fixed phrases and Home Assistant")
         if name in ("install", "uninstall"):
             p.add_argument("--dry-run", action="store_true", help="show what would change, change nothing")
         if name == "install":
@@ -810,7 +853,7 @@ def main():
     a = ap.parse_args()
     if os.geteuid() == 0:
         raise Problem("run this as yourself, not as root")
-    if a.cmd not in ("install", "uninstall", "models", "venvs", "find-echo") or getattr(a, "dry_run", False):
+    if a.cmd not in ("install", "uninstall", "models", "model", "venvs", "find-echo") or any(getattr(a, x, False) for x in ("dry_run", "show", "test")):
         a.func(a)
         return
     try:

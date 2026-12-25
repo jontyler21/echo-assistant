@@ -5,9 +5,10 @@ file at any time without anything changing here.
   check_downloads.py models      every model, whole, against its checksum (about 1 GB; one after the other, nothing is kept)
   check_downloads.py images      every container image is there, for x86_64, under its pinned digest
   check_downloads.py packages    every Python package lock installs with its checksums (needs uv)
+  check_downloads.py local       the model server whole, and that each local model is there with its pinned checksum (together about 10 GB, not fetched)
   check_downloads.py web         the script that the Echo's news page loads still has its checksum
 
-Without an argument it checks all four. Exit 0 = everything is there."""
+Without an argument it checks all five. Exit 0 = everything is there."""
 import base64, hashlib, json, re, subprocess, sys, tempfile, urllib.error, urllib.request
 from pathlib import Path
 
@@ -15,6 +16,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "setup"))
 import downloads
 import echo_setup
+import local_model
 
 MANIFESTS = "application/vnd.oci.image.index.v1+json, application/vnd.docker.distribution.manifest.list.v2+json, application/vnd.oci.image.manifest.v1+json, application/vnd.docker.distribution.manifest.v2+json"
 
@@ -29,6 +31,39 @@ def models():
                 yield f"{name} from {url}", None
             except downloads.DownloadError as e:
                 yield f"{name} from {url}", str(e)
+
+
+class _Stay(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *_a):
+        return None
+
+
+def published(url):
+    """-> (SHA-256, bytes) that Hugging Face gives for a file, in the answer that leads on to its storage."""
+    try:
+        r = urllib.request.build_opener(_Stay).open(urllib.request.Request(url, method="HEAD"), timeout=60)
+    except urllib.error.HTTPError as e:
+        if e.code not in (301, 302, 303, 307, 308):
+            raise
+        r = e
+    with r:
+        return (r.headers.get("X-Linked-ETag") or "").strip('"'), int(r.headers.get("X-Linked-Size") or 0)
+
+
+def local():
+    r = local_model.RUNTIME
+    with tempfile.TemporaryDirectory() as t:
+        try:
+            downloads.fetch(r.url, Path(t) / "file", r.sha256, r.size)
+            yield f"model server {r.tag}", None
+        except downloads.DownloadError as e:
+            yield f"model server {r.tag}", str(e)
+    for m in local_model.MODELS:
+        try:
+            got = published(m.source)
+            yield m.title, None if got == (m.sha256, m.size) else f"the publisher now gives checksum and size {got}"
+        except OSError as e:
+            yield m.title, str(e)
 
 
 def pinned_images(text):
@@ -102,7 +137,7 @@ def web():
 
 
 def main(names):
-    checks, failed = {"models": models, "images": images, "packages": packages, "web": web}, 0
+    checks, failed = {"models": models, "images": images, "packages": packages, "local": local, "web": web}, 0
     if set(names) - set(checks):
         raise SystemExit(__doc__)
     for name in names or checks:
