@@ -124,6 +124,54 @@ class TestParse(unittest.TestCase):
         self.assertEqual(r["due"] - now, 6 * 3600)
 
 
+class TestNightHours(unittest.TestCase):
+    NOW = ts(2026, 11, 25, 18, 0)      # Wed 6 pm
+
+    def due(self, text, now=None):
+        return local(er.parse_reminder(text, now or self.NOW)["due"]).timetuple()[:5]
+
+    def test_after_midnight_belongs_to_the_night_before(self):
+        for said, want in (("remind me tonight at 12 to lock up", (2026, 11, 26, 0, 0)),
+                           ("remind me tonight at midnight to lock up", (2026, 11, 26, 0, 0)),
+                           ("remind me tonight at 1 to lock up", (2026, 11, 26, 1, 0)),
+                           ("remind me tonight at 1 am to lock up", (2026, 11, 26, 1, 0)),
+                           ("remind me tonight at 8 to lock up", (2026, 11, 25, 20, 0)),
+                           ("remind me tomorrow night at 12 to lock up", (2026, 11, 27, 0, 0)),
+                           ("remind me tomorrow night at midnight to lock up", (2026, 11, 27, 0, 0)),
+                           ("remind me tomorrow night at 1 am to lock up", (2026, 11, 27, 1, 0)),
+                           ("remind me friday night at 11 to lock up", (2026, 11, 27, 23, 0)),
+                           ("remind me friday night at 12 to lock up", (2026, 11, 28, 0, 0)),
+                           ("remind me tomorrow at 12 to eat", (2026, 11, 26, 12, 0))):
+            self.assertEqual(self.due(said), want, said)
+
+    def test_said_back(self):
+        self.assertEqual(er.parse_reminder("remind me tonight at 12 to lock up", self.NOW)["when"], "tonight at midnight")
+
+    def test_asked_after_midnight(self):
+        self.assertEqual(self.due("remind me tonight at 1 to lock up", ts(2026, 11, 26, 0, 30)), (2026, 11, 26, 1, 0))
+
+
+class TestNotGuessed(unittest.TestCase):
+    """A day or a repeat this program cannot keep is refused, not set for another day."""
+    NOW = ts(2026, 11, 25, 13, 0)
+
+    def test_dates(self):
+        for said in ("remind me on december 28 at 3 pm to call the vet", "remind me to call the vet on december 28th at 3 pm",
+                     "remind me at 3 pm on the 28th to call the vet", "remind me december twenty eighth at 3 pm to call the vet",
+                     "remind me on the 5th of january at noon to call the vet"):
+            self.assertEqual(er.parse_reminder(said, self.NOW), {"error": er.NO_DATES}, said)
+
+    def test_repeats(self):
+        for said in ("remind me every day at 8 am to take my pills", "remind me to take my pills every morning at 8",
+                     "remind me at 8 pm every monday to take the trash out"):
+            self.assertEqual(er.parse_reminder(said, self.NOW), {"error": er.NO_REPEATS}, said)
+
+    def test_a_date_that_is_only_part_of_the_words_is_fine(self):
+        for said in ("remind me at 3 pm to plan the december 28 party", "remind me tomorrow at 9 to pay the 5th invoice",
+                     "remind me at 3 to check everything", "remind me in 20 minutes to march"):
+            self.assertNotIn("error", er.parse_reminder(said, self.NOW), said)
+
+
 class TestMatch(unittest.TestCase):
     def test_phrases(self):
         for t, i in [("Remind me to call the vet at 3 pm.", "reminder.set"),
@@ -159,6 +207,21 @@ class TestManager(unittest.TestCase):
 
     def setUp(self):
         self.path = os.path.join(tempfile.mkdtemp(), "sub", "reminders.json")
+
+    def test_the_right_one(self):
+        r = Rig(self.path, self.NOW)
+        r.m.add_reminder(self.NOW + 3600, "defrost the steak")
+        self.assertEqual(r.m.handle("reminder.cancel", {"name": "tea"}), "I have no tea reminder.")
+        self.assertEqual(r.m.handle("reminder.cancel", {"name": "steak"}), "Canceled the reminder to defrost the steak.")
+
+    def test_cancel_without_a_name_means_the_one_that_rings(self):
+        r = Rig(self.path, self.NOW)
+        r.m.add_reminder(self.NOW + 5, "call the vet")
+        r.m.add_reminder(self.NOW + 3600, "take the trash out")
+        r.clock.t += 6
+        asyncio.run(r.m.tick())
+        self.assertEqual(r.m.handle("reminder.cancel", {}), "Reminder stopped.")
+        self.assertEqual([t["name"] for t in r.m.timers], ["take the trash out"])
 
     def test_set_list_cancel(self):
         r = Rig(self.path, self.NOW)

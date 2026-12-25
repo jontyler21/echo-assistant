@@ -20,6 +20,7 @@ import os
 import re
 import urllib.request
 
+import echo_names
 import voice_commands
 
 ENTITY = "todo.shopping_list"
@@ -150,17 +151,6 @@ class Lists:
         rows = ((r or {}).get("service_response") or {}).get(ENTITY, {}).get("items", [])
         return [x["summary"] for x in rows if isinstance(x, dict) and x.get("summary")]
 
-    def _find(self, have: list[str], want: str):
-        w = want.lower().strip()
-        for h in have:
-            if h.lower() == w:
-                return h
-        for h in have:
-            if w in h.lower() or h.lower() in w:
-                return h
-        singular = w[:-1] if w.endswith("s") else w + "s"
-        return next((h for h in have if h.lower() == singular), None)
-
     def handle(self, intent, args):
         """-> reply sentence, or None = not mine (a bare 'remove X' where X is not on the list)."""
         if intent == "list.add":
@@ -182,8 +172,8 @@ class Lists:
             return f"Your shopping list has {n} item{'s' if n != 1 else ''}: {say_items(have)}."
         if intent == "list.remove":
             have = self.items()
-            hits = [self._find(have, it) for it in args["items"]]
-            gone = [h for h in dict.fromkeys(hits) if h]
+            hits = dict.fromkeys(echo_names.find(it, have) for it in args["items"])
+            gone = [have[i] for i in hits if i is not None]
             if not gone:
                 if args.get("bare"):
                     return None

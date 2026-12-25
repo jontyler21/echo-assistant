@@ -195,6 +195,14 @@ class TestQuantities(unittest.TestCase):
 
 
 # ------------------------------------------------------------------ phrases
+class TestFindIngredient(unittest.TestCase):
+    def test_whole_words(self):
+        r = {"ingredients": [{"item": "unsalted butter"}, {"item": "kosher salt"}, {"item": "rice"}, {"item": "large eggs"}, {"item": "egg"}]}
+        for said, want in (("salt", "kosher salt"), ("the butter", "unsalted butter"), ("ice", None), ("eggs", "large eggs"),
+                           ("egg", "egg"), ("white rice", "rice"), ("egg noodles", None), ("kosher sult", "kosher salt")):
+            self.assertEqual((C.find_ingredient(r, said) or {}).get("item"), want, said)
+
+
 class TestMatch(unittest.TestCase):
     def setUp(self):
         self.g = Rig()

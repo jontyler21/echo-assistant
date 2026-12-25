@@ -23,6 +23,7 @@ import re
 import time
 import zoneinfo
 
+import echo_names
 import echo_timers
 import voice_commands
 
@@ -31,6 +32,7 @@ DEFAULT_PATH = os.path.expanduser(os.environ.get("ECHO_REMINDERS_FILE", "~/.loca
 MAX_REMINDERS = 30
 MAX_AHEAD = 366 * 24 * 3600
 SAY_MAX = 6
+LATE_H = 5               # "tonight at 4" is before dawn, "tonight at 5" is in the evening
 INTENTS = frozenset({"reminder.set", "reminder.list", "reminder.cancel", "reminder.cancel_all"})
 
 WEEKDAYS = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"]
@@ -51,6 +53,15 @@ DAY_RE = re.compile(r"\b(?:(?P<pre>on|this|next) )?(?P<day>today|tonight|tomorro
                     r"|this (?:morning|afternoon|evening)|" + "|".join(WEEKDAYS) + r")\b(?: (?P<part>morning|afternoon|evening|night))?")
 AT_RE = re.compile(r"\b(?:at|by|around) (?P<t>noon|midnight|(?P<h>" + _H + r")(?: (?P<m>" + _M + r"))?(?: ?(?P<ap>am|pm))?(?: o clock)?)\b")
 APM_RE = re.compile(r"\b(?P<t>(?P<h>\d{1,2})(?: (?P<m>\d{2}))? ?(?P<ap>am|pm))\b")
+_MONTH = "(?:january|february|march|april|may|june|july|august|september|october|november|december)"
+_NTH = (r"(?:\d{1,2}(?:st|nd|rd|th)|(?:twenty |thirty )?(?:first|second|third|fourth|fifth|sixth|seventh|eighth|ninth)|tenth|eleventh|"
+        r"twelfth|thirteenth|fourteenth|fifteenth|sixteenth|seventeenth|eighteenth|nineteenth|twentieth|thirtieth)")
+_DATE = rf"(?:{_MONTH} (?:the )?(?:{_NTH}|\d{{1,2}})|(?:the )?{_NTH}(?: of)? {_MONTH})"
+DATE_RE = re.compile(rf"\b(?:on {_DATE}\b|{_DATE}(?= at\b| to\b|$)|on the {_NTH}(?= at\b| to\b|$))")
+REPEAT_RE = re.compile(r"\bevery (?:single |other )?(?:day|morning|afternoon|evening|night|weekday|weekend|week|month|year|hour|[a-z0-9]+ (?:minutes|hours|days|weeks)|"
+                       + "|".join(WEEKDAYS) + r")\b|\bdaily(?= at\b|$)")
+NO_DATES = "I can not set a reminder for a date yet. Say a day of the week, tomorrow, or how long from now."
+NO_REPEATS = "I can not repeat a reminder yet. I can remind you once, for example tomorrow at 8."
 LEAD_RE = re.compile(r"^(?:please )?(?:(?:set|create|add|make)(?: me)?(?: up)? (?:a |an |another )?reminder|remind(?:er)?(?: me)?|reminders?)\b ?")
 
 
@@ -65,9 +76,10 @@ def tz():
 
 
 def _wall(d: dt.date, h: int, m: int) -> dt.datetime:
-    """Local wall-clock time on date d, normalised through UTC (a time in the spring-forward gap moves forward)."""
+    """Local wall-clock time on date d (hour 25 is 1 am the next day), normalised through UTC (a time in the spring-forward gap moves forward)."""
     z = tz()
-    x = dt.datetime(d.year, d.month, d.day, h, m, tzinfo=z)
+    d += dt.timedelta(days=h // 24)
+    x = dt.datetime(d.year, d.month, d.day, h % 24, m, tzinfo=z)
     return dt.datetime.fromtimestamp(x.timestamp(), z)
 
 
@@ -86,14 +98,13 @@ def fmt_when(due_ts: float, now_ts: float) -> str:
     due, now = dt.datetime.fromtimestamp(due_ts, z), dt.datetime.fromtimestamp(now_ts, z)
     days = (due.date() - now.date()).days
     c = fmt_clock(due)
-    at = c if c in ("noon", "midnight") else c
     if days == 0:
-        return f"today at {at}"
+        return f"today at {c}"
     if days == 1:
-        return f"tomorrow at {at}"
+        return "tonight at midnight" if c == "midnight" else f"tomorrow at {c}"
     if 1 < days < 7:
-        return f"on {due.strftime('%A')} at {at}"
-    return f"on {due.strftime('%B')} {due.day} at {at}"
+        return f"on {due.strftime('%A')} at {c}"
+    return f"on {due.strftime('%B')} {due.day} at {c}"
 
 
 def _flip(text: str) -> str:
@@ -106,10 +117,12 @@ def _flip(text: str) -> str:
     return text
 
 
-def _hour24(h: int, ap, day_kind: str, minute: int, due_day, now_dt):
-    """Candidate hours (24 h) for a spoken hour with no am/pm. -> list of hours, best first."""
+def _hour24(h: int, ap, day_kind: str):
+    """Candidate hours for a spoken hour on a day of this kind. -> list of hours; 24 and up is the morning after."""
     if h > 12 or h == 0:
         return [h % 24]
+    if day_kind in ("night", "tonight") and ap != "pm" and h % 12 < LATE_H:      # "friday night at 1" is Saturday, 1 am
+        return [h % 12 + 24] if day_kind == "night" else [h % 12, h % 12 + 24]
     if ap:
         return [(h % 12) + (12 if ap == "pm" else 0)]
     if h == 12:
@@ -129,6 +142,10 @@ def parse_reminder(text: str, now_ts: float | None = None) -> dict:
     now = dt.datetime.fromtimestamp(now_ts, z)
     t = _norm(text)
     t = LEAD_RE.sub("", t, count=1).strip()
+    if REPEAT_RE.search(t):
+        return {"error": NO_REPEATS}
+    if DATE_RE.search(t):
+        return {"error": NO_DATES}
     # --- in <duration>
     m = IN_RE.search(t)
     if m:
@@ -172,7 +189,7 @@ def parse_reminder(text: str, now_ts: float | None = None) -> dict:
         return {"error": "When? Say, remind me at three pm to call the vet."}
     # clock
     if at and at.group("t") in ("noon", "midnight"):
-        hours, minute, ap = [12 if at.group("t") == "noon" else 0], 0, None
+        hours, minute = [12] if at.group("t") == "noon" else _hour24(12, "am", day_kind), 0
     elif at:
         hs = at.group("h")
         h = int(hs) if hs.isdigit() else HOUR_WORDS[hs]
@@ -182,7 +199,7 @@ def parse_reminder(text: str, now_ts: float | None = None) -> dict:
             return {"error": "I did not catch the time."}
         ap = at.group("ap")
         k = day_kind if day_kind != "weekday" else "future"
-        hours = _hour24(h, ap, k, minute, target_date, now)
+        hours = _hour24(h, ap, k)
     else:                                             # a day with no time: a plain default, said back
         default = {"morning": 9, "afternoon": 15, "evening": 20, "night": 20, "tonight": 20}.get(day_kind, 9)
         hours, minute = [default], 0
@@ -266,22 +283,14 @@ class ReminderManager(echo_timers.TimerManager):
         return self.list_running()
 
     def find(self, name):
-        if not name:
-            return None
-        n = name.lower().strip()
-        for t in self.timers:
-            if n == t["name"].lower():
-                return t
-        for t in self.timers:
-            if n in t["name"].lower():
-                return t
+        n, names = (name or "").lower().strip(), [t["name"] for t in self.timers]
+        i = echo_names.find(n, names)
         words = [w for w in n.split() if len(w) > 2]
-        for t in self.timers:
-            if words and all(w in t["name"].lower() for w in words):
-                return t
-        import difflib
-        close = difflib.get_close_matches(n, [t["name"].lower() for t in self.timers], n=1, cutoff=0.6)
-        return next((t for t in self.timers if t["name"].lower() == close[0]), None) if close else None
+        if i is None and words:             # "the vet call" -> "call the vet"
+            i = next((k for k, x in enumerate(names) if all(echo_names.holds(x.lower(), w) for w in words)), None)
+        if i is None:
+            i = echo_names.find(n, names, cutoff=0.6)
+        return None if i is None else self.timers[i]
 
     def handle(self, intent, args) -> str:
         now = self.clock()
@@ -305,6 +314,8 @@ class ReminderManager(echo_timers.TimerManager):
             name = args.get("name")
             run = self.pending()
             if not name:
+                if self._stop_alert():
+                    return "Reminder stopped."
                 if len(run) == 1:
                     t = run[0]
                 elif not run:

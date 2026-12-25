@@ -2,7 +2,7 @@
 """Listener-owned kitchen timers and the music sleep timer for the Echo Show 5.
 
 Home Assistant refuses timers from this device ("timers are not supported on this device"), so the
-listener keeps them itself. Pure stdlib, no imports from the listener; the clock, the speaker, the
+listener keeps them itself. Pure logic, nothing from the listener; the clock, the speaker, the
 busy check, the music pause and the music duck are injected, so the tests run on a fake clock.
 
     tm = TimerManager(path, clock=time.time, speak=async_fn(text), busy=fn()->bool,
@@ -30,10 +30,11 @@ Run the tests: python3 test_echo_timers.py
 """
 from __future__ import annotations
 
-import difflib
 import json
 import os
 import time
+
+import echo_names
 
 DEFAULT_PATH = os.path.expanduser(os.environ.get("ECHO_TIMERS_FILE", "~/.local/share/echo-kitchen/timers.json"))
 ALERT_EVERY = 20.0        # seconds between spoken repeats
@@ -92,6 +93,7 @@ class TimerManager:
         self.next_id = 1
         self.ducked = False
         self.ack_until = 0.0
+        self.silenced_until = 0.0           # an alert was silenced just now: "cancel the timer" still means that one
         self._load()
 
     # ------------------------------------------------------------ persistence
@@ -149,21 +151,9 @@ class TimerManager:
                  "left": max(0.0, t["end"] - now)} for t in sorted(self.timers, key=lambda t: t["end"])]
 
     def find(self, name):
-        """The timer named `name` (exact, then substring, then close spelling: STT), or None."""
-        if not name:
-            return None
-        n = name.lower().strip()
-        if n.endswith(" timer"):
-            n = n[:-6]
-        cands = self.timers
-        for t in cands:
-            if t["name"].lower() == n:
-                return t
-        for t in cands:
-            if n in t["name"].lower() or t["name"].lower() in n:
-                return t
-        close = difflib.get_close_matches(n, [t["name"].lower() for t in cands], n=1, cutoff=0.7)
-        return next((t for t in cands if t["name"].lower() == close[0]), None) if close else None
+        """The timer named `name` (exact, then as words of a longer name, then close spelling: STT), or None."""
+        i = echo_names.find((name or "").lower().strip().removesuffix(" timer"), [t["name"] for t in self.timers], cutoff=0.7)
+        return None if i is None else self.timers[i]
 
     def _unique_name(self, name):
         if not name:
@@ -226,10 +216,19 @@ class TimerManager:
             self.timers.remove(t)
         self.ack_until = self.clock() + ACK_GRACE
         if r:
+            self.silenced_until = self.ack_until
             self._save()
         if release:
             self._maybe_end_alert()
         return bool(r)
+
+    def _stop_alert(self) -> bool:
+        """For a cancel without a name: True if it meant the alert that rings, or that a tap or the wake word has just silenced."""
+        if not self.ringing() and self.clock() >= self.silenced_until:
+            return False
+        self.ack(release=False)
+        self.silenced_until = 0.0           # asked again: another one is meant
+        return True
 
     def release(self):
         """Resume the music paused for an alert, if the alert is over."""
@@ -264,7 +263,7 @@ class TimerManager:
         if name:
             t = self.find(name)
             return (t, "") if t else (None, f"I have no {name} timer.")
-        run = self.list_running()
+        run = self.ringing() or self.list_running()      # one that rings is the one people mean
         if len(run) == 1:
             return run[0], ""
         if not run:
@@ -289,6 +288,8 @@ class TimerManager:
             self.add(sec, t["name"])
             return f"{self._word(t)}: {fmt_dur(self.remaining(t))} left."
         if intent == "timer.cancel":
+            if not name and self._stop_alert():
+                return "Timer stopped."
             t, why = self._pick(name)
             if t is None:
                 return why
