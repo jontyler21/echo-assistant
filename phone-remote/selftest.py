@@ -171,6 +171,12 @@ def run_checks(port, token, tmp, pid):
     check("then locked out (even the right token)", bad.req("POST", "/api/pair", {"token": token})[0] == 429)
     check("other client not locked", c.req("POST", "/api/pair", {"token": token})[0] == 200 and c.cookie)
     check("/api/me authenticated", c.req("GET", "/api/me")[1].get("authed") is True)
+    # a phone whose sign-in ran out keeps asking for a while: that is not guessing, and it must be able to pair again
+    old = Client(port, xff="100.64.0.98")
+    old.cookie = c.cookie[:-3] + "AAA"
+    codes = [old.req("GET", "/api/music/now")[0] for _ in range(25)]
+    check("stale cookie -> 401s", codes == [401] * 25, codes)
+    check("and the phone can pair again", old.req("POST", "/api/pair", {"token": token})[0] == 200)
     # music
     for act in ("pause", "resume", "next", "previous"):
         st, js, _, _ = c.req("POST", "/api/music", {"action": act})

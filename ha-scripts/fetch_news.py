@@ -344,9 +344,12 @@ def parse_feed(feed, data):
 
 
 def fetch_feed(fetcher, feed, feed_cache):
-    """Return the feed's items, using a conditional GET and the cached copy."""
+    """Return the feed's items, using a conditional GET and the cached copy. fetcher None: no time left, the cached copy only."""
     url = feed["url"]
     cached = feed_cache.get(url) or {}
+    if fetcher is None:
+        print(f"  {feed['source']}: out of time; using {len(cached.get('items', []))} cached items", file=sys.stderr)
+        return cached.get("items", [])
     headers = {}
     if cached.get("items") is not None:
         if cached.get("etag"):
@@ -417,7 +420,8 @@ def main():
     live_feeds = set()
     for feed in FEEDS:
         live_feeds.add(feed["url"])
-        items = [dict(i) for i in fetch_feed(fetcher, feed, cache["feeds"])]
+        in_time = time.time() - started < RUN_BUDGET       # sites that do not answer must not keep the run from writing its files
+        items = [dict(i) for i in fetch_feed(fetcher if in_time else None, feed, cache["feeds"])]
         for i in items:
             i["_pages"] = pages_ok[feed["url"]]
         print(f"  {feed['source']}: {len(items)} items")

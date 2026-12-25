@@ -11,6 +11,7 @@ import time
 from aiohttp import web
 
 CLAUDE_BIN = os.environ.get("CLAUDE_BIN", "claude")
+AGENTS_TIMEOUT_S = 10       # `claude agents` that takes longer is stopped
 WHISPER_HOST = os.environ.get("WHISPER_HOST", "127.0.0.1")
 WHISPER_PORT = int(os.environ.get("WHISPER_PORT", "10300"))
 # Text to speech: the Kokoro Wyoming server (tts-lab-wyoming, voice af_heart). The old
@@ -47,23 +48,32 @@ routes = web.RouteTableDef()
 SESSIONS_ON = os.environ.get("BRIDGE_SESSIONS", "on").lower() not in ("off", "0", "false", "no")   # names and states of your Claude Code sessions
 
 
+async def claude_sessions():
+    """`claude agents --json` -> its list, None when it fails. One that does not answer is stopped, not left running."""
+    try:
+        proc = await asyncio.create_subprocess_exec(CLAUDE_BIN, "agents", "--json", stdin=asyncio.subprocess.DEVNULL,
+                                                    stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL)
+    except OSError:
+        return None
+    try:
+        out, _ = await asyncio.wait_for(proc.communicate(), AGENTS_TIMEOUT_S)
+        found = json.loads(out)
+    except (asyncio.TimeoutError, ValueError):
+        return None
+    finally:
+        if proc.returncode is None:
+            proc.kill()
+            await proc.wait()
+    return found if isinstance(found, list) else None
+
+
 @routes.get("/api/sessions")
 async def list_sessions(request):
     if not SESSIONS_ON:
         return web.json_response([])
-    proc = await asyncio.create_subprocess_exec(
-        CLAUDE_BIN, "agents", "--json",
-        stdout=asyncio.subprocess.PIPE,
-        stderr=asyncio.subprocess.PIPE,
-    )
-    stdout, _ = await asyncio.wait_for(proc.communicate(), timeout=10)
-    try:
-        sessions = json.loads(stdout)
-    except json.JSONDecodeError:
-        sessions = []
     # names and states only: no folders, ids or anything else about a session
     keep = ("name", "status", "startedAt")
-    return web.json_response([{k: s[k] for k in keep if k in s} for s in sessions if isinstance(s, dict)] if isinstance(sessions, list) else [])
+    return web.json_response([{k: s[k] for k in keep if k in s} for s in await claude_sessions() or [] if isinstance(s, dict)])
 
 
 @routes.get("/api/logs/{name}")
@@ -266,11 +276,8 @@ async def _attention_loop():
     loop = asyncio.get_running_loop()
     while True:
         try:
-            proc = await asyncio.create_subprocess_exec(
-                CLAUDE_BIN, "agents", "--json",
-                stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL)
-            out, _ = await asyncio.wait_for(proc.communicate(), timeout=15)
-            found = await loop.run_in_executor(None, _attention_mod.scan, json.loads(out))
+            sessions = await claude_sessions()
+            found = _attn if sessions is None else await loop.run_in_executor(None, _attention_mod.scan, sessions)
             if found != _attn:
                 _attn = found
                 if _voice_changed is not None:
@@ -876,10 +883,7 @@ async def post_notes_done(request):
 
 
 def create_app():
-    app = web.Application()
-    app.add_routes(routes)
     # CORS for dashboard
-    import aiohttp.web_middlewares
     @web.middleware
     async def cors_middleware(request, handler):
         origin = request.headers.get("Origin")

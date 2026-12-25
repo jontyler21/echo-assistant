@@ -50,6 +50,7 @@ TAIL_S, MIN_CLIP_S, MAX_CLIP_S = 15.0, 4.0, 180
 BARK_TAIL_S = 30.0          # a bark clip records this long after the alert asks for it (a later bark alert extends it)
 KEEP_DAYS, KEEP_BYTES = 14, 10 * 1024 ** 3
 NOTIFY_GAP_S = 600.0
+RETRY_S = 10                # a clip that could not start (the camera is away for a moment) is tried again this often
 PREROLL_DIR = os.environ.get("DOGCAM_PREROLL_DIR", "/dev/shm/dog-camera-preroll")
 PROBE_BYTES = os.environ.get("DOGCAM_PROBE_BYTES", "3000000")     # the HD main stream's keyframe is ~340 KB; 32 KB could not find its size
 PREROLL_SEG_S, PREROLL_WRAP, PREROLL_TAKE = 2, 16, 4    # 2 s per segment (the main stream has a keyframe every 2 s), 16 kept, the newest 4 complete ones used (~6-8 s before the trigger)
@@ -431,6 +432,7 @@ class Dogcam:
         self.camera_state = "unknown"
         self.phone = None
         self.last_notify = 0.0
+        self.retry_at = 0.0         # a clip that could not start is tried again then
         self.bark_until = 0.0       # a bark clip records until then
         self.phones = {}            # AWAY_PHONES entity -> its last Wi-Fi reading
         self.ws_up = False
@@ -466,7 +468,7 @@ class Dogcam:
                     self.last_seen = now
                     if was != self.pet:
                         self.save()
-            if entity in (ENT["pet"], ENT["person"]) and state in ("on", "off"):
+            if entity in (ENT["pet"], ENT["person"]):       # "unavailable" (the lens cover closed) is off too, or the session never ends
                 kind = "pet" if entity == ENT["pet"] else "person"
                 for ev in self.sessions.feed(kind, state == "on", now):
                     self._started(ev[1], now)
@@ -482,10 +484,7 @@ class Dogcam:
         if self.paused:
             return
         if self.recorder is not None and not self.recorder.recording():
-            try:
-                self.recorder.start(kind)
-            except Exception as e:      # noqa: BLE001  a clip that cannot start must not stop the service
-                self.log(f"clip: could not start ({type(e).__name__}: {e})")
+            self._record(kind, now)
         if (kind in NOTIFY_KINDS and self.notify is not None and presence(self.phone) == "away"
                 and now - self.last_notify >= NOTIFY_GAP_S):
             self.last_notify = now
@@ -494,6 +493,13 @@ class Dogcam:
                             f"Seen at {time.strftime('%-I:%M %p', time.localtime(now))}. Tap to open the camera.")
             except Exception as e:      # noqa: BLE001
                 self.log(f"notify: {type(e).__name__}")
+
+    def _record(self, kind, now):
+        self.retry_at = now + RETRY_S
+        try:
+            self.recorder.start(kind)
+        except Exception as e:      # noqa: BLE001  a clip that cannot start must not stop the service
+            self.log(f"clip: could not start ({type(e).__name__}: {e})")
 
     def _privacy(self, move):
         try:
@@ -525,15 +531,17 @@ class Dogcam:
         """Once a second: end a finished session or bark clip, stop a recording that ended on its own."""
         now = self.clock()
         with self.lock:
-            for ev in self.sessions.tick(now):
-                if self.recorder is not None:
-                    self.recorder.finish()
-            if self.recorder is not None and self.recorder.kind == "bark" and now >= self.bark_until:
-                self.recorder.finish()
-            if self.recorder is not None and self.recorder.proc is not None and not self.recorder.recording():
-                self.recorder.finish()        # ffmpeg ended (the length cap, or the stream dropped)
-                if self.sessions.active is not None and not self.paused:     # still in a session: a new clip carries on
-                    self.recorder.start(self.sessions.active["kind"])
+            ended, rec = self.sessions.tick(now), self.recorder
+            if rec is None:
+                return
+            over = now >= self.bark_until if rec.kind == "bark" else bool(ended)     # a bark clip has its own end
+            if over:
+                rec.finish()
+            if rec.proc is not None and not rec.recording():
+                rec.finish()                  # ffmpeg ended (the length cap, or the stream dropped)
+                self.retry_at = now
+            if self.sessions.active is not None and not self.paused and rec.proc is None and now >= self.retry_at:
+                self._record(self.sessions.active["kind"], now)      # still in a session: a new clip carries on
 
     def all_away(self):
         """Every phone in AWAY_PHONES is clearly off the home Wi-Fi (one not heard from yet counts as home)."""
@@ -547,6 +555,7 @@ class Dogcam:
         with self.lock:
             self.paused = bool(on)
             self.save()
+            self.retry_at = 0.0
             if self.paused and self.recorder is not None:
                 self.recorder.finish()
 
