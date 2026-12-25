@@ -428,6 +428,58 @@ class Service(unittest.TestCase):
         self.svc.tick()
         self.assertEqual(self.rec.finished, 1)
 
+    def test_the_stream_drops_and_the_camera_does_not_come_back_at_once(self):
+        """It ended the whole service: the error came out of tick()."""
+        self.pet(True)
+        good, tries = self.rec.start, []
+
+        def no_camera(kind, pre_n=None):
+            tries.append(self.t[0])
+            raise OSError("go2rtc does not have the camera")
+        self.rec.start, self.rec.recording = no_camera, lambda: False      # ffmpeg ended, proc is still there
+        for _ in range(60):
+            self.svc.tick()
+            self.t[0] += 1
+        self.assertGreater(len(tries), 1)                                   # it tries again
+        self.assertLess(len(tries), 10)                                     # but not every second
+        del self.rec.recording
+        self.rec.start = good
+        for _ in range(dc.RETRY_S + 1):
+            self.svc.tick()
+            self.t[0] += 1
+        self.assertEqual(self.rec.started, ["pet", "pet"])
+        self.assertTrue(self.rec.recording())
+
+    def test_a_sensor_that_goes_away_ends_the_session(self):
+        for gone in ("unavailable", "unknown"):
+            self.pet(True)
+            self.svc.on_state(dc.ENT["pet"], gone)             # the lens cover closed while the dog was in view
+            self.t[0] += dc.TAIL_S + 1
+            self.svc.tick()
+            self.assertIsNone(self.svc.sessions.active, gone)
+            self.assertFalse(self.rec.recording())
+
+    def test_watching_again_while_the_dog_is_in_view_records_again(self):
+        self.pet(True)
+        self.svc.set_paused(True)
+        self.svc.tick()
+        self.assertEqual((self.rec.recording(), self.rec.started), (False, ["pet"]))
+        self.svc.set_paused(False)
+        self.svc.tick()
+        self.assertEqual((self.rec.recording(), self.rec.started), (True, ["pet", "pet"]))
+
+    def test_the_end_of_a_session_does_not_cut_a_bark_clip(self):
+        self.assertTrue(self.svc.bark_clip())
+        self.pet(True)
+        self.pet(False)
+        self.t[0] += dc.TAIL_S + 1
+        self.assertLess(self.t[0], self.svc.bark_until)
+        self.svc.tick()
+        self.assertEqual((self.rec.finished, self.rec.kind), (0, "bark"))
+        self.t[0] = self.svc.bark_until
+        self.svc.tick()
+        self.assertFalse(self.rec.recording())
+
     def test_status_matches_what_the_dog_tab_reads(self):
         self.svc.on_state(dc.ENT["camera"], "idle")
         self.pet(True)

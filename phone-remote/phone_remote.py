@@ -1122,9 +1122,8 @@ class Handler(BaseHTTPRequestHandler):
     def need_auth(self):
         if self.authed():
             return True
-        c = self.client()
-        if core.parse_cookie(self.headers.get("Cookie")):
-            self.app.rl.fail(c)          # a forged or stale cookie counts as a failed attempt
+        # an old cookie is no failed pairing: a page left open asks every few seconds, and would lock its own phone (then everyone) out.
+        # A forged one gets nowhere either way: it is signed (HMAC-SHA256), and gate() limits the requests.
         self.deny(401, "pair first")
         return False
 
