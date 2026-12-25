@@ -122,6 +122,16 @@ class TestLists(unittest.TestCase):
         self.assertIn(("script", "turn_on", {"entity_id": "script.movie_mode"}), ha2.calls)
 
 
+class TestTheRightItem(unittest.TestCase):
+    def test_a_word_inside_another_word_is_not_that_item(self):
+        ha = FakeHA(["rice", "eggplant", "almond milk"])
+        L = el.Lists(ha)
+        self.assertIsNone(L.handle(*el.match_list("remove ice")))
+        self.assertEqual(L.handle(*el.match_list("remove egg from the shopping list")), "I did not find egg on the shopping list.")
+        self.assertEqual(L.handle(*el.match_list("remove milk")), "Removed almond milk.")
+        self.assertEqual(ha.items, ["rice", "eggplant"])
+
+
 class TestHAClient(unittest.TestCase):
     def test_rest_shape_and_token_not_in_url(self):
         seen = []
