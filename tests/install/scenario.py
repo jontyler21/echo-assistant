@@ -313,7 +313,8 @@ def local_model():
     port = int(re.search(r"^port = (\d+)", (CONF / "settings.toml").read_text().split("[local_model]")[1], re.M).group(1))
     need(not reaches(GUEST, HOST, port) and not reaches(["docker", "exec", "echo-test-echo"], HOST, port), "neither the Echo nor another device reaches the model")
     since = time.time()
-    answered("Set a timer for the rice for fifteen minutes and one for the eggs for seven minutes.", "two-timers", lambda: {900, 420} <= {t["total"] for t in timers()}, "both timers run")
+    # not "fifteen": the speech recognition hears "fifty" in this made-up voice, whatever the model does with it
+    answered("Set a timer for the rice for twenty minutes and one for the eggs for seven minutes.", "two-timers", lambda: {1200, 420} <= {t["total"] for t in timers()}, "both timers run")
     need(re.search(r"brain: .*timer.* in \d+ ms", journal(int(since))), "the model decided it")
 
 

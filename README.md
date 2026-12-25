@@ -50,10 +50,12 @@ says what to know beforehand and links to the people who made it. After that, th
 | The installer from `init` to `doctor`, restart of the computer, upgrade, uninstall, installing again | yes | yes | yes |
 | Spoken commands (time, timer, list), the voice, Home Assistant commands | yes | yes | yes |
 | Offline tests | yes | yes | yes |
+| The local model that the installer sets up: chosen, tested, started and asked by voice | yes, without a graphics card | yes, without a graphics card | yes, without a graphics card |
 | A real Echo with its apps, MQTT set up inside Home Assistant (install guide, step 5), a real network, daily use | **no** | **no** | on one Arch-based computer |
 | Phone page, camera, TV, Claude, a model server of your own | **no** | **no** | on one Arch-based computer |
 
-"Yes" means: on 2026-12-24, in a new virtual machine made from the official image, with a stand-in for the Echo and computer-made speech. Other Linux systems
+"Yes" means: on 2026-12-24, in a new virtual machine made from the official image, with a stand-in for the Echo and computer-made speech. The local model
+was tried on 2026-12-25 in fresh containers on GitHub's two-core computers, with the same stand-in. Other Linux systems
 and other versions may work; nobody has tried. Systems made from these three get the same advice from the installer.
 
 ## Set it up

@@ -89,6 +89,7 @@ What these limits rest on, from December 2026:
 
 - **Measured** on one computer with an Intel i5-12600KF and an NVIDIA RTX 3090 Ti. On the card a typical request took 0.1 to 0.2 seconds. Bolt E4B used 3.6 GB of
   its memory and Gemma 4 E2B 1.7 GB. Gemma 4 E2B chose the right action for 21 of 22 requests in every run.
+- **Measured** on GitHub's test computers, with two cores, 16 GB of memory and no graphics card: Gemma 4 E2B took about 1 second for a typical request.
 - **Imitated** on the same computer, by allowing the model fewer cores and less memory: 2, 4 and 6 cores, and computers with 8 and 16 GB. Gemma 4 E2B took
   0.9 to 1.9 seconds for a typical request. Bolt E4B took 2 to 3.3 seconds and chose no better there, so without a graphics card it is only used if you ask for
   it with `--choose nemotron-3.5-bolt-e4b`. A real small computer is probably slower than its imitation.
