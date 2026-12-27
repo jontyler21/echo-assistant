@@ -9,6 +9,8 @@
   echo_setup.py install [--dry-run] [--start] [--replace]
                                      write the configuration, pages and services; --start also starts them
   echo_setup.py doctor               is everything running?
+  echo_setup.py update [--check] [--to VERSION]
+                                     get the newest release and bring everything to it (--check: only look)
   echo_setup.py find-echo            follow the Echo to a new address (a timer runs this)
   echo_setup.py uninstall [--dry-run]    take away what install wrote; settings, models, notes and Home Assistant's data stay
 
@@ -48,6 +50,7 @@ import local_model  # noqa: E402
 import prerequisites  # noqa: E402
 import probes  # noqa: E402
 import readiness  # noqa: E402
+import updates  # noqa: E402
 from downloads import file_digest  # noqa: E402
 
 CONF = Path(os.environ.get("ECHO_ASSISTANT_CONF") or "~/.config/echo-assistant").expanduser()
@@ -58,6 +61,7 @@ WHISPER = "sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8"
 PAGES = ("dashboard.html", "claude-dashboard.html", "cooking.html", "art.html", "agenda.html", "voice-overlay.js")
 
 
+DOCTOR_S = 300              # how long an update waits until everything answers; a local model reads its instructions first
 PYTHON = "3.14"             # the one the locks in setup/requirements are made for
 
 
@@ -460,7 +464,55 @@ def cmd_check(a):
         print("The settings are complete, and this computer is ready.")
 
 
+def compose_command(cfg):
+    profile = ["--profile", "homeassistant"] if cfg["home_assistant"]["run_container"] else []
+    return ["docker", "compose", "--env-file", str(CONF / "echo.env"), "-f", str(TEMPLATES / "compose.yaml"), *profile]
+
+
+def start_services(cfg, data, todo):
+    on = units_to_enable(cfg)
+    systemctl("enable", *on)
+    systemctl("restart", *[u for u in on if u != "echo-model.service"])           # in one call, so that systemd keeps the units' order
+    if "echo-model.service" in on:      # it reads its instructions first, up to a few minutes without a graphics card: nobody waits for that
+        systemctl("restart", "--no-block", "echo-model.service")
+    print("- services: started")
+    if any(data / "nginx" in p.parents for _w, p in todo):
+        r = run("docker", "exec", "echo-assistant-nginx-1", "nginx", "-s", "reload")
+        print("- pages: " + ("nginx reloaded" if r.returncode == 0 else "nginx is not running yet"))
+
+
+def units_to_enable(cfg):
+    """A service with a timer is started by it."""
+    wanted = units_wanted(cfg)
+    return [u for u in wanted if not (u.endswith(".service") and u.replace(".service", ".timer") in wanted)]
+
+
+def restart_hint(todo):
+    if any(p.name == "echo_assistant.yaml" for _w, p in todo):
+        print("- Home Assistant: restart it if it is running (Settings, System, the power button)")
+
+
 def cmd_install(a):
+    done = put_in_place(a)
+    if done is None:
+        return
+    cfg, data, www, todo = done
+    print("\nWritten. What is left:")
+    if not (www / "configuration.yaml").exists() or "packages" not in (www / "configuration.yaml").read_text(errors="replace"):
+        print(f"- in {www / 'configuration.yaml'}, under homeassistant:, add   packages: !include_dir_named packages")
+    print(f"- containers:  {' '.join(compose_command(cfg))} up -d")
+    if a.start:
+        start_services(cfg, data, todo)
+    else:
+        print(f"- services:    systemctl --user enable --now {' '.join(units_to_enable(cfg))}")
+    if not prerequisites.lingering():
+        print('- to start the services without logging in:  sudo loginctl enable-linger "$USER"')
+    restart_hint(todo)
+    print("- then:        python3 setup/echo_setup.py doctor")
+
+
+def put_in_place(a):
+    """Write what changed. -> (settings, data folder, Home Assistant's folder, what was written), or None after a dry run."""
     cfg, token, bad = checked(programs=not a.dry_run)
     if bad:
         raise Problem("nothing was changed. Fix these first:\n  " + "\n  ".join(bad))
@@ -532,28 +584,7 @@ def cmd_install(a):
     write(CONF / "installed.json", json.dumps(new, indent=1).encode(), 0o600)
     one_time(cfg, data)
     systemctl("daemon-reload")
-    on = [u for u in units_wanted(cfg) if not (u.endswith(".service") and u.replace(".service", ".timer") in units_wanted(cfg))]
-    print("\nWritten. What is left:")
-    if not (www / "configuration.yaml").exists() or "packages" not in (www / "configuration.yaml").read_text(errors="replace"):
-        print(f"- in {www / 'configuration.yaml'}, under homeassistant:, add   packages: !include_dir_named packages")
-    profile = " --profile homeassistant" if cfg["home_assistant"]["run_container"] else ""
-    print(f"- containers:  docker compose --env-file {CONF / 'echo.env'} -f {TEMPLATES / 'compose.yaml'}{profile} up -d")
-    if a.start:
-        systemctl("enable", *on)
-        systemctl("restart", *[u for u in on if u != "echo-model.service"])           # in one call, so that systemd keeps the units' order
-        if "echo-model.service" in on:      # it reads its instructions first, up to a few minutes without a graphics card: nobody waits for that
-            systemctl("restart", "--no-block", "echo-model.service")
-        print("- services: started")
-        if any(data / "nginx" in p.parents for _w, p in todo):
-            r = run("docker", "exec", "echo-assistant-nginx-1", "nginx", "-s", "reload")
-            print("- pages: " + ("nginx reloaded" if r.returncode == 0 else "nginx is not running yet"))
-    else:
-        print(f"- services:    systemctl --user enable --now {' '.join(on)}")
-    if not prerequisites.lingering():
-        print('- to start the services without logging in:  sudo loginctl enable-linger "$USER"')
-    if any(p.name == "echo_assistant.yaml" for _w, p in todo):
-        print("- Home Assistant: restart it if it is running (Settings, System, the power button)")
-    print("- then:        python3 setup/echo_setup.py doctor")
+    return cfg, data, www, todo
 
 
 def put_back(p):
@@ -730,6 +761,84 @@ def cmd_venvs(_a):
         unfinished.unlink()
 
 
+def cmd_update(a):
+    """Change this folder's files to a release, then let the new files do the rest: they know best what they need."""
+    if a.finish:
+        return finish_update()
+    if a.to:
+        updates.number(a.to)
+    if not shutil.which("git"):
+        raise Problem(f"missing: git; {prerequisites.how_to_get(['git'], prerequisites.distribution())}")
+    now, note = updates.current(ROOT), updates.read_note(CONF)
+    updates.need_clone(ROOT)
+    if a.check:
+        tag = updates.newest(ROOT)
+        newer = updates.number(tag) > updates.number(now)
+        print(f"This is {now}. " + (f"The newest is {tag}: {updates.PAGE}{tag}\nTo get it: python3 setup/echo_setup.py update" if newer else "It is the newest version."))
+        if note:
+            print(f"The update to {note['to']} is not finished: run update again.")
+        return None
+    tag = a.to or updates.newest(ROOT)
+    if not a.to and updates.number(tag) < updates.number(now):
+        tag = now
+    if tag == now and note.get("to") != now:
+        print(f"You have {now}" + (" already." if a.to else ", the newest version."))
+        return None
+    updates.need_unedited(ROOT)
+    installed = bool(read_manifest())
+    if installed:
+        _cfg, _token, bad = checked()
+        if bad := bad + prerequisites.missing_uv():
+            raise Problem("nothing was changed. Fix these first:\n  " + "\n  ".join(bad))
+    if tag != now:
+        print(f"{now} -> {tag}. What is new: {updates.PAGE}{tag}", flush=True)
+        updates.fetch(ROOT, tag)
+        if installed:           # an update on top of an unfinished one still starts from the version that ran last
+            write(CONF / updates.NOTE, json.dumps({"from": note.get("from", now), "commit": note.get("commit") or updates.commit(ROOT), "to": tag}).encode(), 0o600)
+        updates.switch(ROOT, tag)
+    if not installed:
+        print(f"This folder is now {tag}. Nothing was installed yet: go on with docs/install.md.")
+        return None
+    sys.stdout.flush()
+    os.execv(sys.executable, [sys.executable, str(ROOT / "setup" / "echo_setup.py"), "update", "--finish"])
+
+
+def finish_update():
+    now, note = updates.current(ROOT), updates.read_note(CONF)
+    if not note:
+        raise Problem("there is no unfinished update")
+    try:
+        cmd_venvs(None)
+        cmd_models(None)
+        cfg, data, _www, todo = put_in_place(argparse.Namespace(dry_run=False, replace=False))
+        print("containers", flush=True)
+        for what in (["up", "-d"], ["restart", "openwakeword"]):        # restart: a running container keeps the old wake word patch, a single mounted file
+            if subprocess.run([*compose_command(cfg), *what]).returncode:
+                raise Problem("docker compose did not finish; its message is above")
+        start_services(cfg, data, todo)
+    except Problem as e:
+        raise Problem(f"{e}\n\nThe files are {now} already, but not everything runs on them yet. To go on: python3 setup/echo_setup.py update\n"
+                      f"To go back: python3 setup/echo_setup.py update --to {note['from']}") from None
+    (CONF / updates.NOTE).unlink()
+    print(f"\n{now} is installed. Your settings, notes and lists are as they were.")
+    restart_hint(todo)
+    if not updates.same(ROOT, note["commit"], "barge-in/spicap/spicap.c"):
+        print("- the microphone program on the Echo has a new version: do step 6 of docs/install.md again")
+    print("- waiting until everything answers", flush=True)
+    end = time.monotonic() + DOCTOR_S
+    while True:
+        r = run(sys.executable, ROOT / "setup" / "echo_setup.py", "doctor", timeout=180)
+        if r.returncode == 0 or time.monotonic() >= end:
+            break
+        time.sleep(5)
+    if r.returncode:
+        print(r.stdout)
+        print(f"{now} is installed, but not everything answers. Is the Echo on? docs/troubleshooting.md has the likely causes.\n"
+              f"To go back: python3 setup/echo_setup.py update --to {note['from']}")
+        raise SystemExit(1)
+    print("Everything answers.")
+
+
 def port_open(host, port):
     import socket
     try:
@@ -748,6 +857,7 @@ def cmd_doctor(_a):
         failed[0] += not ok
         print(f"  ok    {name}" if ok else f"  FAIL  {name}" + (f" ({hint})" if hint else ""))
 
+    print(f"Echo assistant {updates.current(ROOT)}")
     say("settings", not bad, "; ".join(bad))
     if bad:
         raise SystemExit(1)
@@ -833,7 +943,7 @@ def cmd_find_echo(_a):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
-    for name, f in (("init", cmd_init), ("check", cmd_check), ("venvs", cmd_venvs), ("models", cmd_models), ("model", cmd_model), ("install", cmd_install), ("doctor", cmd_doctor), ("find-echo", cmd_find_echo), ("uninstall", cmd_uninstall)):
+    for name, f in (("init", cmd_init), ("check", cmd_check), ("venvs", cmd_venvs), ("models", cmd_models), ("model", cmd_model), ("install", cmd_install), ("doctor", cmd_doctor), ("update", cmd_update), ("find-echo", cmd_find_echo), ("uninstall", cmd_uninstall)):
         p = sub.add_parser(name)
         p.set_defaults(func=f)
         if name == "check":
@@ -845,6 +955,11 @@ def main():
             what.add_argument("--show", action="store_true", help="say what suits this computer, change nothing")
             what.add_argument("--test", action="store_true", help="put every made-up request to the running model")
             what.add_argument("--off", action="store_true", help="go back to fixed phrases and Home Assistant")
+        if name == "update":
+            which = p.add_mutually_exclusive_group()
+            which.add_argument("--check", action="store_true", help="say whether there is a newer version, change nothing")
+            which.add_argument("--to", metavar="VERSION", help="this version, such as v0.9.0, instead of the newest; also to go back")
+            which.add_argument("--finish", action="store_true", help=argparse.SUPPRESS)
         if name in ("install", "uninstall"):
             p.add_argument("--dry-run", action="store_true", help="show what would change, change nothing")
         if name == "install":
@@ -853,7 +968,7 @@ def main():
     a = ap.parse_args()
     if os.geteuid() == 0:
         raise Problem("run this as yourself, not as root")
-    if a.cmd not in ("install", "uninstall", "models", "model", "venvs", "find-echo") or any(getattr(a, x, False) for x in ("dry_run", "show", "test")):
+    if a.cmd not in ("install", "uninstall", "models", "model", "venvs", "find-echo", "update") or any(getattr(a, x, False) for x in ("dry_run", "show", "test", "check")):
         a.func(a)
         return
     try:
@@ -870,7 +985,7 @@ def guarded():
     try:
         main()
         return 0
-    except Problem as e:
+    except (Problem, updates.UpdateError) as e:
         print(f"echo_setup: {e}", file=sys.stderr)
         return 2
     except KeyboardInterrupt:

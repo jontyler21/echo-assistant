@@ -9,7 +9,7 @@ from pathlib import Path
 
 NAMES = {"arch": "Arch Linux", "debian": "Debian", "ubuntu": "Ubuntu"}
 INSTALL = {"arch": "sudo pacman -S --needed", "debian": "sudo apt install", "ubuntu": "sudo apt install"}
-APT = {"adb": "adb", "docker": "docker.io", "compose": "docker-compose-v2", "openssl": "openssl", "ffmpeg": "ffmpeg", "bwrap": "bubblewrap", "uv": "pipx", "vulkan": "libvulkan1"}
+APT = {"adb": "adb", "git": "git", "docker": "docker.io", "compose": "docker-compose-v2", "openssl": "openssl", "ffmpeg": "ffmpeg", "bwrap": "bubblewrap", "uv": "pipx", "vulkan": "libvulkan1"}
 PACKAGES = {        # what is needed: the package that has it
     "arch": APT | {"adb": "android-tools", "docker": "docker", "compose": "docker-compose", "uv": "uv", "vulkan": "vulkan-icd-loader"},
     "debian": APT | {"docker": "docker.io docker-cli", "compose": "docker-compose"},

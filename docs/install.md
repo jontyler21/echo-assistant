@@ -4,23 +4,23 @@ Do [echo.md](echo.md) first. The addresses here are examples: 10.0.0.5 is the co
 
 ## 1. Programs on the computer
 
-Docker with the compose plugin, adb, bubblewrap, curl, ffmpeg, ImageMagick, openssl, qrencode, speexdsp, uv, clang and lld.
+Docker with the compose plugin, adb, bubblewrap, curl, git, ffmpeg, ImageMagick, openssl, qrencode, speexdsp, uv, clang and lld.
 
 **Ubuntu 26.04**
 
-    sudo apt install docker.io docker-compose-v2 adb bubblewrap curl ffmpeg imagemagick openssl qrencode libspeexdsp1 clang lld pipx
+    sudo apt install docker.io docker-compose-v2 adb bubblewrap curl git ffmpeg imagemagick openssl qrencode libspeexdsp1 clang lld pipx
     pipx install uv
     pipx ensurepath
 
 **Debian 13**
 
-    sudo apt install docker.io docker-cli docker-compose adb bubblewrap curl ffmpeg imagemagick openssl qrencode libspeexdsp1 clang lld pipx
+    sudo apt install docker.io docker-cli docker-compose adb bubblewrap curl git ffmpeg imagemagick openssl qrencode libspeexdsp1 clang lld pipx
     pipx install uv
     pipx ensurepath
 
 **Arch Linux**
 
-    sudo pacman -S docker docker-compose android-tools bubblewrap curl ffmpeg imagemagick openssl qrencode speexdsp uv clang lld
+    sudo pacman -S docker docker-compose android-tools bubblewrap curl git ffmpeg imagemagick openssl qrencode speexdsp uv clang lld
     sudo systemctl enable --now docker
 
 Ubuntu and Debian have no `uv` package; `pipx` gets it from its makers on PyPI, for your user only. `uv` later downloads its own Python 3.14 if your system has
@@ -44,7 +44,12 @@ Ubuntu's firewall, `ufw`, is off until you turn it on, and Debian comes without 
 and the same for port 8123 from each device you use Home Assistant from. `ufw` has no say over 1884, because
 [Docker opens its published ports past it](https://docs.docker.com/engine/network/packet-filtering-firewalls/#docker-and-ufw). That port wants the password from step 7.
 
-Put this folder somewhere without spaces in its path. The services run from it.
+Get the released version, into a folder without spaces in its path:
+
+    git clone --branch v0.9.0 https://github.com/jontyler21/echo-assistant
+    cd echo-assistant
+
+Keep that folder: the services run from it, and updates arrive in it. Run all commands of this guide there.
 
 ## 2. Settings
 
@@ -197,8 +202,25 @@ and scan the code. It holds the remote's key, so do not share a picture of it.
 After changing the settings: `python3 setup/echo_setup.py install --start`. It restarts the services and reloads the pages. It also says when Home
 Assistant needs a restart. After changing `lan_ip` or the folders, run the `docker compose` command it prints as well.
 
-After getting a new version of this folder: `venvs`, `models`, `install --start`, and the `docker compose` command. If `install` says that the local
-model was not set up on this computer, run `model` again.
+### Update
+
+    python3 setup/echo_setup.py update --check
+    python3 setup/echo_setup.py update
+
+The first command only says whether there is a newer release and where to read what is new. The second one gets it and does everything it needs: packages,
+models, files, containers, restarting the services, and at the end the `doctor`. Your settings, passwords, notes, lists and Home Assistant's data stay
+as they are. Jarvis does not answer for a minute or so meanwhile. Nothing updates by itself, and nothing looks for updates in the background.
+
+- If it stops halfway, run it again: it goes on where it stopped.
+- To go back: `python3 setup/echo_setup.py update --to v0.9.0`, with the version you had. 0.9.0 is the oldest one that can do this.
+- It refuses when files in this folder were edited, and names them.
+- If it says that the local model was not set up on this computer, run `model` and then `update` again.
+
+**A folder without git**, such as an unpacked ZIP file, or a copy from before version 0.9.0: clone the released version into a new folder, as in step 1. In the new
+folder run `venvs`, `models`, `install --start`, and the `docker compose` command it prints. It takes over your settings and data, because they are not in either
+folder. Then delete the old folder. From then on, `update` works.
+
+### Remove
 
     python3 setup/echo_setup.py uninstall --dry-run
     python3 setup/echo_setup.py uninstall

@@ -13,6 +13,8 @@ Start with `python3 setup/echo_setup.py doctor`. Each line that says FAIL names 
 | "your user's service manager does not answer" | you came here with `su` or `sudo`. Log in as this user, directly or over ssh |
 | "another echo_setup.py is already running" | the timer that follows the Echo, or another terminal. Wait a moment |
 | "installed.json ... is damaged" | delete that file and run `install --replace`; your own files are kept as copies |
+| "files are v... already, but not everything runs on them yet" | an update stopped halfway. The reason is above that line; run `update` again when it is solved, or go back with the command it names |
+| "these files of the project were edited" | an update would overwrite them. The message has the command that puts the project's own files back |
 | the Echo is not connected | the Echo is off, has a new address (set `mac`, and it is followed), or "ADB over network" was switched off. Run `adb connect` with its address and look at the Echo's screen for a question |
 | "Hey Jarvis" does nothing | `spicap` is missing on the Echo; another app than WallPanel is in front (the microphone is paused then); or music is louder than the wake word |
 | it hears you but does not answer aloud | the voice service, WallPanel's MQTT password, or the Echo's volume |

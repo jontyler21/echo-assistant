@@ -241,7 +241,23 @@ def compose(printed):
     return line
 
 
+def git(folder, *args):
+    return sh("git", "-C", folder, "-c", "user.name=Tester", "-c", "user.email=tester@example.invalid", *args).strip()
+
+
+def version():
+    return "v" + (ROOT / "VERSION").read_text().strip()
+
+
 def install():
+    step("this folder is a clone of the released version")
+    sh("git", "init", "-q", "-b", "main", ROOT)
+    git(ROOT, "add", "-A")
+    git(ROOT, "commit", "-q", "-m", version())
+    git(ROOT, "tag", version())
+    sh("git", "clone", "-q", "--bare", ROOT, WORK / "upstream.git")
+    git(ROOT, "remote", "add", "origin", f"file://{WORK / 'upstream.git'}")
+
     step("settings")
     setup("init")
     setup("check", status=2)
@@ -339,6 +355,34 @@ def restarted():
     answered("Cancel all timers.", "cancel", lambda: not timers(), "the timer from before the restart is gone")
 
 
+def updated():
+    step("update to a new version")
+    old, coming = version(), WORK / "coming"
+    new = old.rpartition(".")[0] + "." + str(int(old.rpartition(".")[2]) + 1)
+    page, patch = Path("~/.local/share/echo-assistant/homeassistant/www/dashboard.html").expanduser(), "echo-ops/containers/wake-patch/handler.py"
+    sh("git", "clone", "-q", WORK / "upstream.git", coming)
+    (coming / "VERSION").write_text(new[1:] + "\n")
+    for path, text in (("web/dashboard.html", "\n<!-- the next version -->\n"), (patch, "\n# the next version\n")):
+        with open(coming / path, "a") as f:
+            f.write(text)
+    git(coming, "commit", "-q", "-a", "-m", new)
+    git(coming, "tag", new)
+    git(coming, "push", "-q", "origin", new)
+    mine = [CONF / "settings.toml", CONF / "secrets.env", CONF / "mqtt-echo.pass", HOME / ".local/state/echo-notes.json"]
+    before = [p.read_bytes() for p in mine]
+
+    def patched():
+        return "the next version" in sh("docker", "exec", "echo-assistant-openwakeword-1", "tail", "-n", "1", "/usr/src/wyoming_openwakeword/handler.py")
+    need(new in setup("update", "--check") and version() == old, "looking names the new version and changes nothing")
+    need("Everything answers" in setup("update") and version() == new, f"{old} became {new}")
+    need("the next version" in page.read_text() and patched(), "the Echo's pages and the wake word container are the new ones")
+    need(before == [p.read_bytes() for p in mine], "settings, passwords and notes are the same")
+    answered("Set a timer for five minutes.", "updated", lambda: any(t["total"] == 300 for t in timers()), "a timer runs")
+    need("the newest version" in setup("update"), "a second update changes nothing")
+    need("Everything answers" in setup("update", "--to", old) and version() == old, f"back to {old}")
+    need("the next version" not in page.read_text() and not patched(), "the pages and the container are the old ones again")
+
+
 def moved():
     step("the Echo has a new address")
     until("the services follow it", 420, lambda: f'ECHO_IP="{LAN}.44"' in (CONF / "echo.env").read_text())
@@ -360,4 +404,4 @@ def uninstall():
 
 
 if __name__ == "__main__":
-    {"install": install, "restarted": restarted, "moved": moved, "uninstall": uninstall}[sys.argv[1]]()
+    {"install": install, "restarted": restarted, "updated": updated, "moved": moved, "uninstall": uninstall}[sys.argv[1]]()

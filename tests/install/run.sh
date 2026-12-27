@@ -89,6 +89,8 @@ echo "== the computer restarts"
 docker restart "$PC" >/dev/null
 for _ in $(seq 30); do root test -S /run/user/1500/bus 2>/dev/null && break; sleep 1; done
 as_tester python3 -B tests/install/scenario.py restarted
+echo "== a new version comes out"
+as_tester python3 -B tests/install/scenario.py updated
 echo "== the Echo gets another address"
 docker rm -f "$ECHO" >/dev/null
 echo_at 44

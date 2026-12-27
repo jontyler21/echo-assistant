@@ -15,7 +15,7 @@ says what to know beforehand and links to the people who made it. After that, th
 - **It can ruin the Echo.** Replacing Amazon's software is unofficial. It can leave the device unusable for good, it ends the warranty, it erases
   everything on it, and it may break Amazon's terms. [docs/echo.md](docs/echo.md) says more. Only use an Echo you can afford to lose.
 - **It has been tested in one home only.** It is made from a system that runs there every day.
-  - Tried in an isolated test setup with a stand-in for the Echo and computer-made speech: installing, upgrading, restarting, a changed Echo address,
+  - Tried in an isolated test setup with a stand-in for the Echo and computer-made speech: installing, updating to a new version and back, restarting, a changed Echo address,
     uninstalling, and spoken commands for timers, lists and notes.
   - **Not tried:** a complete installation by somebody else on a second computer with a second Echo, any Linux not in the table under
     [Tested on](#tested-on), and the TV, camera and phone parts with other people's devices. The unlocking steps belong to other projects and were not tested here.
@@ -47,7 +47,8 @@ says what to know beforehand and links to the people who made it. After that, th
 
 | | Ubuntu 26.04.1 LTS | Debian 13.8 | Arch Linux (December 2026) |
 |---|---|---|---|
-| The installer from `init` to `doctor`, restart of the computer, upgrade, uninstall, installing again | yes | yes | yes |
+| The installer from `init` to `doctor`, restart of the computer, uninstall, installing again | yes | yes | yes |
+| `update` to a newer version and back again, with settings and notes kept | yes | yes | yes |
 | Spoken commands (time, timer, list), the voice, Home Assistant commands | yes | yes | yes |
 | Offline tests | yes | yes | yes |
 | The local model that the installer sets up: chosen, tested, started and asked by voice | yes, without a graphics card | yes, without a graphics card | yes, without a graphics card |
@@ -55,13 +56,14 @@ says what to know beforehand and links to the people who made it. After that, th
 | Phone page, camera, TV, Claude, a model server of your own | **no** | **no** | on one Arch-based computer |
 
 "Yes" means: on 2026-12-24, in a new virtual machine made from the official image, with a stand-in for the Echo and computer-made speech. The local model
-was tried on 2026-12-25 in fresh containers on GitHub's two-core computers, with the same stand-in. Other Linux systems
+and `update` were tried on 2026-12-25 and 2026-12-27 in fresh containers on GitHub's two-core computers, with the same stand-in. Other Linux systems
 and other versions may work; nobody has tried. Systems made from these three get the same advice from the installer.
 
 ## Set it up
 
 Follow [docs/install.md](docs/install.md). In short:
 
+    git clone --branch v0.9.0 https://github.com/jontyler21/echo-assistant && cd echo-assistant
     python3 setup/echo_setup.py init       # then fill in ~/.config/echo-assistant/settings.toml and secrets.env
     python3 setup/echo_setup.py check
     python3 setup/echo_setup.py venvs
@@ -70,6 +72,9 @@ Follow [docs/install.md](docs/install.md). In short:
     python3 setup/echo_setup.py install --dry-run
     python3 setup/echo_setup.py install
     python3 setup/echo_setup.py doctor
+
+Later, `python3 setup/echo_setup.py update` gets the newest [release](https://github.com/jontyler21/echo-assistant/releases) and keeps your settings and data.
+[CHANGELOG.md](CHANGELOG.md) says what changed.
 
 If something does not work: [docs/troubleshooting.md](docs/troubleshooting.md).
 
@@ -119,11 +124,11 @@ If something does not work: [docs/troubleshooting.md](docs/troubleshooting.md).
 
 ## Tests
 
-`bash run-tests.sh` runs every offline test in a sandbox without network. It needs bubblewrap, ImageMagick, and Python 3.13 or newer with numpy, Pillow,
+`bash run-tests.sh` runs every offline test in a sandbox without network. It needs bubblewrap, git, ImageMagick, and Python 3.13 or newer with numpy, Pillow,
 aiohttp and PyYAML (Ubuntu and Debian: `python3-numpy python3-pil python3-aiohttp python3-yaml`). `tests/test_leak_real_cli.py` asks the real Claude program 28 times to read files it must not read; run it by hand after each Claude Code update.
 
 `bash tests/install/run.sh ubuntu` (or `debian`, `arch`) installs everything on a clean system in a container, with a stand-in for the Echo. It speaks to it, restarts
-it, gives the Echo a new address and uninstalls. GitHub does this for every change and once a week. Do not run it on the computer where your own assistant lives. It
+it, updates it, gives the Echo a new address and uninstalls. GitHub does this for every change and once a week. Do not run it on the computer where your own assistant lives. It
 does not replace a real Echo: the microphones, the speaker, the screen and WallPanel itself are only imitated.
 
 `python3 tests/check_downloads.py` asks the real servers whether every file, container and package that the setup fetches is still there and unchanged.
