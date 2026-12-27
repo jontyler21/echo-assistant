@@ -1197,8 +1197,9 @@ $("tform").addEventListener("submit", async (e) => {
   const t = $("tin").value.trim(); if (!t) return;
   buzz(10);
   talkState("thinking");
-  say(await post("/api/text", {text: t, speak: $("speak").checked}));
-  $("tin").value = "";
+  const j = await post("/api/text", {text: t, speak: $("speak").checked});
+  if ($("tin").value.trim() === t) $("tin").value = "";      /* text typed while waiting stays */
+  say(j);
 });
 
 $("quick").addEventListener("click", async (e) => {
@@ -1701,6 +1702,12 @@ async function icStart() {
   if (!icWant) { stream.getTracks().forEach((t) => t.stop()); icState("idle", "Hold the button while you speak."); return; }
   const ctx = new (window.AudioContext || window.webkitAudioContext)({sampleRate: 16000});
   if (ctx.state === "suspended") { try { await ctx.resume(); } catch (e) {} }
+  if (!icWant) {       /* let go while the sound was starting: icStop found nothing to stop, so stop here */
+    stream.getTracks().forEach((t) => t.stop());
+    ctx.close().catch(() => {});
+    icState("idle", "Hold the button while you speak.");
+    return;
+  }
   const src = ctx.createMediaStreamSource(stream);
   const proc = ctx.createScriptProcessor(2048, 1, 1);
   const bufs = [];

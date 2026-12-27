@@ -208,6 +208,7 @@
   var isRecording = false;
   var mediaRecorder = null;
   var audioChunks = [];
+  var recordLimit = null;
   var refreshTimer = null;
 
   var $sessionList = document.getElementById('session-list');
@@ -267,19 +268,23 @@
     };
     xhr.onerror = function() {
       $headerStatus.textContent = 'Bridge offline';
-      $noSessions.textContent = 'The bridge is not reachable. Retrying every 5 seconds.';
-      $noSessions.style.display = 'block';
+      showSessionNote('The bridge is not reachable. Retrying every 5 seconds.');
     };
     xhr.send();
   }
 
+  // A note in place of the list. It is put back each time, because drawing the list replaces everything in it.
+  function showSessionNote(text) {
+    $noSessions.textContent = text;
+    $sessionList.innerHTML = '';
+    $sessionList.appendChild($noSessions);
+  }
+
   function renderSessions() {
     if (sessions.length === 0) {
-      $noSessions.textContent = 'No active sessions';
-      $noSessions.style.display = 'block';
+      showSessionNote('No active sessions');
       return;
     }
-    $noSessions.style.display = 'none';
 
     var html = '';
     for (var i = 0; i < sessions.length; i++) {
@@ -340,11 +345,13 @@
         if (alState === 'processing') vadEnterCooldownDelayed();
       }
     };
-    xhr.onerror = function() {
+    function failed(message) {
       $sendBtn.disabled = false;
-      $outputBody.textContent = '\u276f ' + text + '\n\nBridge error';
+      $outputBody.textContent = '\u276f ' + text + '\n\n' + message;
       if (alState === 'processing') vadEnterCooldownDelayed();
-    };
+    }
+    xhr.onerror = function() { failed('Bridge error'); };
+    xhr.ontimeout = function() { failed('Claude took too long to answer. Try again.'); };
     xhr.send(JSON.stringify({ prompt: text }));
   }
   window.sendCommand = sendCommand;
@@ -389,7 +396,7 @@
         };
         mediaRecorder.start();
 
-        setTimeout(function() {
+        recordLimit = setTimeout(function() {
           if (isRecording) stopRecording();
         }, 10000);
       })
@@ -400,6 +407,7 @@
   }
 
   function stopRecording() {
+    clearTimeout(recordLimit);       // or it would cut off the next recording
     isRecording = false;
     $micBtn.classList.remove('recording');
     $voiceStatus.textContent = 'Processing...';
@@ -462,6 +470,9 @@
     };
     xhr.onerror = function() {
       $voiceStatus.textContent = 'STT offline';
+    };
+    xhr.ontimeout = function() {
+      $voiceStatus.textContent = 'STT timed out';
     };
     xhr.send(new Uint8Array(audioData));
   }
