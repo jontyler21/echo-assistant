@@ -208,7 +208,7 @@ class Numbers(unittest.TestCase):
         version = (ROOT / "VERSION").read_text().strip()
         self.assertRegex(version, r"^\d+\.\d+\.\d+$")
         for f in ("README.md", "docs/install.md"):
-            self.assertEqual(re.findall(r"--branch v(\S+)", (ROOT / f).read_text()), [version], f)
+            self.assertLessEqual(set(re.findall(r"--branch v(\S+)", (ROOT / f).read_text())), {version}, f)
         self.assertEqual(re.search(r"(?m)^## (\S+)", (ROOT / "CHANGELOG.md").read_text()).group(1), version)
 
 

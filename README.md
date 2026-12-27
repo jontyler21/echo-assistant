@@ -63,7 +63,7 @@ and other versions may work; nobody has tried. Systems made from these three get
 
 Follow [docs/install.md](docs/install.md). In short:
 
-    git clone --branch v0.9.0 https://github.com/jontyler21/echo-assistant && cd echo-assistant
+    git clone https://github.com/jontyler21/echo-assistant && cd echo-assistant
     python3 setup/echo_setup.py init       # then fill in ~/.config/echo-assistant/settings.toml and secrets.env
     python3 setup/echo_setup.py check
     python3 setup/echo_setup.py venvs

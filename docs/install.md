@@ -44,9 +44,9 @@ Ubuntu's firewall, `ufw`, is off until you turn it on, and Debian comes without 
 and the same for port 8123 from each device you use Home Assistant from. `ufw` has no say over 1884, because
 [Docker opens its published ports past it](https://docs.docker.com/engine/network/packet-filtering-firewalls/#docker-and-ufw). That port wants the password from step 7.
 
-Get the released version, into a folder without spaces in its path:
+Get this project, into a folder without spaces in its path:
 
-    git clone --branch v0.9.0 https://github.com/jontyler21/echo-assistant
+    git clone https://github.com/jontyler21/echo-assistant
     cd echo-assistant
 
 Keep that folder: the services run from it, and updates arrive in it. Run all commands of this guide there.
