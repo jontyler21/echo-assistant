@@ -1,0 +1,29 @@
+{
+  "about": "Everything the wake word model is trained on. sources.py refuses a file whose checksum differs, and any licence not in its ALLOWED list.",
+  "sources": [
+    {"name": "voices", "use": "train", "kind": "voice", "licence": "CC BY 4.0", "what": "Piper voice en-us-libritts-high (904 voices), trained from scratch on LibriTTS",
+     "by": "Michael Hansen (Piper); LibriTTS by H. Zen and others, Google", "page": "https://huggingface.co/rhasspy/piper-voices/blob/main/en/en_US/libritts/high/MODEL_CARD",
+     "url": "https://github.com/rhasspy/piper/releases/download/v0.0.2/voice-en-us-libritts-high.tar.gz", "sha256": "328e3e9cb573a43a6c5e1aeca386e971232bdb1418a74d4674cf726c973a0ea8"},
+    {"name": "fleurs-en_us", "use": "train and test", "kind": "fleurs", "lang": "en_us", "licence": "CC BY 4.0", "what": "FLEURS, people reading English sentences",
+     "by": "A. Conneau and others, Google", "page": "https://huggingface.co/datasets/google/fleurs",
+     "url": "https://storage.googleapis.com/xtreme_translations/FLEURS102/en_us.tar.gz", "sha256": "37b347ec27b4c9c99c1baf6d1871adaaa02353cde6c8b3b451a90d05e2647ce4"},
+    {"name": "fleurs-es_419", "use": "train", "kind": "fleurs", "lang": "es_419", "licence": "CC BY 4.0", "what": "FLEURS, Spanish",
+     "by": "A. Conneau and others, Google", "page": "https://huggingface.co/datasets/google/fleurs",
+     "url": "https://storage.googleapis.com/xtreme_translations/FLEURS102/es_419.tar.gz", "sha256": "bf5d20868d50ae4777f04e8ee125b84ad865503a992f414350c39399bdd4fa77"},
+    {"name": "fleurs-de_de", "use": "train", "kind": "fleurs", "lang": "de_de", "licence": "CC BY 4.0", "what": "FLEURS, German",
+     "by": "A. Conneau and others, Google", "page": "https://huggingface.co/datasets/google/fleurs",
+     "url": "https://storage.googleapis.com/xtreme_translations/FLEURS102/de_de.tar.gz", "sha256": "07d624815e640dcdbf6a9139c5d5d5871418fdda4d565ab2c8a2e466cfefa153"},
+    {"name": "fleurs-fr_fr", "use": "train", "kind": "fleurs", "lang": "fr_fr", "licence": "CC BY 4.0", "what": "FLEURS, French",
+     "by": "A. Conneau and others, Google", "page": "https://huggingface.co/datasets/google/fleurs",
+     "url": "https://storage.googleapis.com/xtreme_translations/FLEURS102/fr_fr.tar.gz", "sha256": "6d400e7399a3a550b0170e521ec14342e7bff488149f29323d8810fb50dd96bc"},
+    {"name": "speech-commands", "use": "train and test", "kind": "speech-commands", "licence": "CC BY 4.0", "what": "Speech Commands v0.02, single words from about 2,600 people, and household noise",
+     "by": "P. Warden, Google", "page": "https://arxiv.org/abs/1804.03209",
+     "url": "https://storage.googleapis.com/download.tensorflow.org/data/speech_commands_v0.02.tar.gz", "sha256": "af14739ee7dc311471de98f5f9d2c9191b18aedfe957f4a6ff791c709868ff58"},
+    {"name": "nsynth-valid", "use": "train", "kind": "nsynth", "licence": "CC BY 4.0", "what": "NSynth, single notes that are put together into music",
+     "by": "J. Engel and others, Google Magenta", "page": "https://magenta.tensorflow.org/datasets/nsynth",
+     "url": "https://storage.googleapis.com/download.magenta.tensorflow.org/datasets/nsynth/nsynth-valid.jsonwav.tar.gz", "sha256": "00dea2645fbe0069258567da30807a90825e0bab54c077d6481f253096c4e2a0"},
+    {"name": "nsynth-test", "use": "test", "kind": "nsynth", "licence": "CC BY 4.0", "what": "NSynth, other notes, for the test",
+     "by": "J. Engel and others, Google Magenta", "page": "https://magenta.tensorflow.org/datasets/nsynth",
+     "url": "https://storage.googleapis.com/download.magenta.tensorflow.org/datasets/nsynth/nsynth-test.jsonwav.tar.gz", "sha256": "0f9ba5d62beba9ec4612f918d19f5e87a681822f1c566124f05fe8b27a51934c"}
+  ]
+}

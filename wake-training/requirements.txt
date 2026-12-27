@@ -1,0 +1,10 @@
+# For training only, on Python 3.12: nothing here is installed with the assistant.
+keras==3.16.0
+kokoro-onnx==0.7.0
+numpy==2.5.5
+onnxruntime==1.32.0
+piper-tts==1.9.2
+pyopen-wakeword==1.1.0
+pyroomacoustics==0.11.1
+scipy==1.18.1
+tensorflow==2.22.1

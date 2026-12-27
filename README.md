@@ -22,7 +22,8 @@ says what to know beforehand and links to the people who made it. After that, th
 - **Source-available, noncommercial, no modifications.** You may read it and use it at home as it is. You may not use it commercially, change it, or pass it
   on. The terms are the [PolyForm Strict License 1.0.0](LICENSE); see [Licence](#licence) below.
 - **The "Hey Jarvis" wake word model is for non-commercial use only** (CC BY-NC-SA 4.0, from openWakeWord). It is downloaded at setup, not included. See
-  [THIRD_PARTY.md](THIRD_PARTY.md).
+  [THIRD_PARTY.md](THIRD_PARTY.md). An experimental model of our own, made without non-commercial material, can be switched on: see
+  [wake-training](wake-training/README.md).
 - This project has nothing to do with Amazon, and none of the companies and projects named here endorse it. There is no warranty of any kind.
 
 ## What it does
@@ -100,6 +101,7 @@ If something does not work: [docs/troubleshooting.md](docs/troubleshooting.md).
 | `barge-in/` | echo cancelling, and `spicap`, the small program that reads the microphones on the Echo |
 | `echo-adb/`, `lan-hardening/` | the connection to the Echo and its firewall rules |
 | `echo-ops/` | health alerts, screen brightness, paintings for the idle page, wake word patch |
+| `wake-training/` | how our own "Hey Jarvis" model is trained and tested; not needed to use the assistant |
 | `phone-remote/`, `dog-camera/` | the optional phone page and camera |
 
 ## Privacy

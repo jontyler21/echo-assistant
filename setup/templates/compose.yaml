@@ -16,8 +16,10 @@ services:
     image: rhasspy/wyoming-openwakeword@sha256:52cb1168731a1849fc28cf339c935fde58746bbabc94226668a40ef6ddf5d42b
     restart: unless-stopped
     ports: ["127.0.0.1:10400:10400"]
-    volumes: ["${ECHO_ROOT:?}/echo-ops/containers/wake-patch/handler.py:/usr/src/wyoming_openwakeword/handler.py:ro"]
-    command: ["--preload-model", "hey_jarvis"]
+    # A hey_jarvis.tflite in /wake-model replaces the image's own one: [assistant] wake_model in the settings picks the folder.
+    volumes: ["${ECHO_ROOT:?}/echo-ops/containers/wake-patch/handler.py:/usr/src/wyoming_openwakeword/handler.py:ro",
+              "${ECHO_ROOT:?}/echo-ops/containers/wake-model/${ECHO_WAKE_MODEL:-builtin}:/wake-model:ro"]
+    command: ["--preload-model", "hey_jarvis", "--custom-model-dir", "/wake-model"]
   mosquitto:          # 1883: this computer only, no password. 1884: the Echo, with a password and only its own topics
     image: eclipse-mosquitto@sha256:fa12172a051310efe5bcb7a6a11b77bd5faacb82cbacd7742aa758bf024fd8e4
     restart: unless-stopped
