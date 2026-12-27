@@ -94,7 +94,17 @@ What these limits rest on, from December 2026:
   0.9 to 1.9 seconds for a typical request. Bolt E4B took 2 to 3.3 seconds and chose no better there, so without a graphics card it is only used if you ask for
   it with `--choose nemotron-3.5-bolt-e4b`. A real small computer is probably slower than its imitation.
 - **Not tried:** AMD and Intel graphics cards, older or smaller NVIDIA cards, and AMD processors. The test on your computer decides there, as everywhere.
-- **No model is perfect at staying quiet.** With the follow-up microphone open, they took about a third of the remarks between people for a request. After "Hey Jarvis" this matters less.
+- **No model is perfect at staying quiet.** With the follow-up microphone open, the models alone take about four in ten remarks between people for a request.
+  So Jarvis also looks at how unsure the model was and how the sentence is worded, and stays silent when the two together speak against a request. Measured on GitHub's test
+  computers with 320 remarks and 650 requests that were not used to build this:
+
+  | | reacted to a remark: model alone | now | missed a request: model alone | now |
+  |---|---|---|---|---|
+  | Gemma 4 E2B | 128 of 320 | 34 | 36 of 650 | 29 |
+  | Nemotron 3.5 Bolt E4B | 137 of 320 | 77 | 7 of 650 | 8 |
+
+  A typical answer took less than 0.1 seconds longer. These were typed sentences, not recordings of a real room. After a tap on the screen, or with "Jarvis" in the
+  sentence, the model decides alone. `python3 tests/talk/measure.py --help` says how to measure again.
 
 `model --show` only looks. `model --choose` takes another model than the one suggested. `model --test` runs all made-up requests against the
 running model. `model --off` goes back to the fixed phrases; run `install --start` after it.

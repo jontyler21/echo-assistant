@@ -3,6 +3,7 @@ code carries them out (echo_actions.py). The old lanes stay as the backup.
 
   decide()   one model call -> a list of Call(name, args). The model must always choose a tool: plain talk is the
              tool `answer`, words not meant for the assistant are `ignore`, so it can never just claim an action.
+             What the model was unsure about is judged again by its wording (echo_addressed.py), so overheard talk stays unanswered.
   check()    turns the raw calls into valid ones or raises Bad (unknown tool, missing or wrong arguments).
   word()     a second call that words an answer from data an action returned (weather, reminders ...).
 
@@ -15,6 +16,7 @@ import json
 import os
 import re
 
+import echo_addressed
 import echo_local_tier
 import voice_commands
 
@@ -263,20 +265,40 @@ _SECOND = re.compile(r"(?:\b(?:and|then|also|plus)\b|[,;])\s+(?:then |also |plea
                      r"save|mute|make|give|check|change|find|look up|what|what's|how|how's|is|are|do|does|will|when|who)\b", re.I)
 
 
-def decide(post, text, history=(), now=None, facts=()):
-    return exact_times(text, choose(post, text, history, now, facts))
+def decide(post, text, history=(), now=None, facts=(), named=False):
+    """named: the name was said in the same breath, and is not in `text` any more."""
+    return exact_times(text, choose(post, text, history, now, facts, named))
 
 
-def choose(post, text, history=(), now=None, facts=()):
-    calls = _decide(post, text, history, now, facts)
+def choose(post, text, history=(), now=None, facts=(), named=False):
+    calls, p_ignore = _decide(post, text, history, now, facts)
+    if p_ignore is not None and not named and overhearing(text, history, facts):
+        score = echo_addressed.remark(text, p_ignore, calls[0].name)
+        if calls[0].name == "ignore" and score < echo_addressed.ASK_BELOW:
+            try:      # only something to do counts: it always finds something to say
+                again, _ = _decide(post, text, history, now, [NAMED, *(f for f in facts if f != OPEN_MIC)])
+                calls = calls if again[0].name in ("answer", "ask_claude") else again
+            except (Bad, OSError):
+                pass
+        elif calls[0].name != "ignore" and score > echo_addressed.IGNORE_ABOVE:
+            return [Call("ignore", {"instead_of": calls[0].name})]
     if len(calls) == 1 and calls[0].name not in ("ignore", "answer", "ask_claude", "web_search") and _SECOND.search(text):
         try:      # was a second request dropped? Only a fuller answer that keeps the first choice counts.
-            more = _decide(post, text + "\n(Check: if this sentence holds two separate requests, call a tool for each one, in order.)", history, now, facts)
+            more, _ = _decide(post, text + "\n(Check: if this sentence holds two separate requests, call a tool for each one, in order.)", history, now, facts)
             if len(more) > 1 and more[0].name == calls[0].name:
                 return more
         except (Bad, OSError):
             pass
     return calls
+
+
+def overhearing(text, history=(), facts=()):
+    """Could these words be for somebody else? Not after a tap, not with the name in them, and not right after the assistant asked something:
+    "yeah, the one he likes" is then an answer, and the model, which sees the question, decides alone."""
+    if NAMED in facts or re.search(r"\bjarvis\b", text, re.I):
+        return False
+    last = history[-1] if history else {}
+    return not (last.get("role") == "assistant" and str(last.get("content") or "").rstrip().endswith("?"))
 
 
 _UNITS = {"h": 3, "m": 2, "s": 1}
@@ -321,19 +343,38 @@ def exact_times(text, calls):
     return calls
 
 
+_no_logprobs = False           # a model server of the user's own that refuses the question for them
+
+
 def _decide(post, text, history=(), now=None, facts=()):
-    """post(body) -> the server's JSON (injected; see poster()). One retry after an unusable choice."""
+    """post(body) -> the server's JSON (injected; see poster()). One retry after an unusable choice. -> (calls, how likely `ignore` was or None)"""
     msgs = messages(text, history, now, facts)
     err = None
     for attempt in range(2):
         body = dict(messages=msgs, tools=TOOLS, tool_choice="required", temperature=0.0 if attempt == 0 else 0.4, max_tokens=MAX_TOKENS,
                     chat_template_kwargs={"enable_thinking": False})
+        reply = _post(post, body)
         try:
-            return parse(post(body))
+            return parse(reply), echo_addressed.lean(reply)
         except Bad as e:
             err = e
             msgs = msgs[:-1] + [{"role": "user", "content": msgs[-1]["content"] + f"\n(Your last choice could not be used: {e}. Choose again.)"}]
     raise err
+
+
+def _post(post, body):
+    """Asks for the probabilities too, unless this server has refused them before."""
+    global _no_logprobs
+    if _no_logprobs:
+        return post(body)
+    try:
+        return post({**body, "logprobs": True, "top_logprobs": 20})
+    except OSError as e:
+        if not re.match(r"HTTP 4\d\d", str(e)):
+            raise
+        reply = post(body)
+        _no_logprobs = True             # only now: the same request without them was fine
+        return reply
 
 
 def word(post, question, data, now=None, system=WORD_SYSTEM):

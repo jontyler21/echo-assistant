@@ -347,6 +347,14 @@ class Turn(unittest.TestCase):
         self.assertTrue(self.lis.lat["route"].endswith(":ignored"))
         self.assertEqual(self.states[-1][0], "idle")
 
+    def test_a_doubtful_choice_for_overheard_talk_does_nothing(self):
+        import math
+        r = reply(("note", {"action": "add", "text": "the lake"}))
+        r["choices"][0]["logprobs"] = {"content": [{"token": "call:"}, {"token": "note", "top_logprobs": [{"token": "note", "logprob": math.log(0.6)}, {"token": "ignore", "logprob": math.log(0.4)}]}]}
+        self.go("remember when we went to that lake", r)
+        self.assertEqual((self.spoken, self.lanes, self.lis.lat["route"]), ([], [], "brain:ignored"))
+        self.assertIn('"instead_of": "note"', read(X.HEARD))
+
     def test_weather_is_worded_from_data(self):
         self.go("what about friday", reply(("weather", {"question": "weather on Friday"})), reply(text="Friday is sunny, with a high of 61."))
         self.assertEqual(self.spoken, ["Friday is sunny, with a high of 61."])

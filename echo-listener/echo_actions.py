@@ -411,7 +411,7 @@ async def turn(lis, text, mod, log=print, post=None):
     fs = [B.NAMED if lis.lat.get("tap") else B.OPEN_MIC]
     fs += await facts(lis, mod.spotify_echo if mod.ECHO_MUSIC else None, mod.media_duck.default())
     try:
-        calls = await asyncio.to_thread(B.decide, post, said, tier.ctx.messages(), None, fs)
+        calls = await asyncio.to_thread(B.decide, post, said, tier.ctx.messages(), None, fs, said != text.strip())
     except Exception as e:      # B.Bad, a timeout, the model down: the old lanes take it
         log(f"brain: no decision after {(time.monotonic() - t0) * 1000:.0f} ms ({type(e).__name__}); using the old lanes")
         log_heard({"text": text, "calls": None, "why": type(e).__name__})
@@ -421,9 +421,10 @@ async def turn(lis, text, mod, log=print, post=None):
     names = "+".join(c.name + (":" + c.args["action"] if "action" in c.args else "") for c in calls)
     log(f"brain: {names} in {ms:.0f} ms")
     if calls[0].name == "ignore":
-        log("not addressed to me (brain): staying silent")
+        unsure = calls[0].args.get("instead_of")
+        log("not addressed to me (brain" + (f"; it leaned to {unsure}" if unsure else "") + "): staying silent")
         lis.lat["route"] = "brain:ignored"
-        log_heard({"text": text, "calls": ["ignore"], "ms": round(ms)})
+        log_heard({"text": text, "calls": ["ignore"], "ms": round(ms), **({"instead_of": unsure} if unsure else {})})
         lis.vs.set("idle")
         return True
     acts = Actions(lis, mod, said, post, log)
