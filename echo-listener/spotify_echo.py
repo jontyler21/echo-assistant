@@ -60,6 +60,9 @@ def _sleep(s):
     time.sleep(s)
 
 
+_clock = time.monotonic
+
+
 def session() -> dict | None:
     """Spotify's media session: {state, title, item} or None when Spotify is not running."""
     return parse_session(_sh("dumpsys media_session"))
@@ -240,6 +243,39 @@ def _api():
 
 
 SEARCH_WATCH_S = float(os.environ.get("ECHO_SPOTIFY_SEARCH_WATCH", "90"))
+CONNECT_WAIT_S = float(os.environ.get("ECHO_SPOTIFY_CONNECT_WAIT_S", "6"))    # wait this long for the Echo's player to come online
+
+
+def _play_online(sh, query, raw, opened):
+    """sh.play(), waiting up to CONNECT_WAIT_S while Spotify does not list the Echo's player. An idle Spotify app drops off that list
+    although it keeps running, and comes back some moments after it is opened. `opened`: it was opened just now.
+    -> what to say, or None when the player stayed offline."""
+    import inspect
+    kw = {"raw": raw} if "raw" in inspect.signature(sh.play).parameters else {}
+    t0, tries, why = _clock(), 0, ""
+    while True:
+        tries += 1
+        try:
+            reply = sh.play(query, **kw)               # no UI on the Echo at all
+        except sh.SpotifyError as e:
+            if "not online" not in str(e) and "not running" not in str(e):
+                raise
+            why = str(e)                               # one of two fixed sentences, without what was asked
+        else:
+            if tries > 1:
+                log(f"spotify: player online after {_clock() - t0:.1f} s ({tries} tries)")
+            return reply
+        if _clock() - t0 >= CONNECT_WAIT_S:
+            log(f"spotify: {why} Gave up after {_clock() - t0:.1f} s ({tries} tries); showing the search")
+            return None
+        if not opened:
+            opened = True
+            log(f"spotify: {why} Opening the app")
+            _sh(f"am start -n {SPOTIFY_ACT}")
+            _sleep(1.0)
+            front_wallpanel()
+        else:
+            _sleep(0.5)
 
 
 def play(query: str | None = None, raw: str | None = None) -> str:
@@ -254,21 +290,21 @@ def play(query: str | None = None, raw: str | None = None) -> str:
     playing, so the mic guard resumes the mic; after SEARCH_WATCH_S seconds it gives up."""
     if not query or not query.strip():
         return resume()
-    before = ensure_running()
+    before = session()
+    opened = before is None
+    if opened:
+        before = ensure_running()
     sh = _api()
     note = ""
     if sh is not None:
         try:
-            import inspect
-            if "raw" in inspect.signature(sh.play).parameters:
-                return sh.play(query, raw=raw)         # no UI on the Echo at all
-            return sh.play(query)
+            reply = _play_online(sh, query, raw, opened)
+            if reply is not None:
+                return reply
         except getattr(sh, "Unsupported", ()) as e:
             note = str(e) + " "
         except sh.SpotifyError as e:
-            if "not online" not in str(e) and "not running" not in str(e):
-                raise SpotifyError(str(e))
-            # the Echo's app is not registered with Connect yet: fall back to the search screen
+            raise SpotifyError(str(e))
     q = re.sub(r"\s+(?:on|from) spotify$", "", query.strip(), flags=re.I)
     q = re.sub(r"[^\w ,.&-]", "", q)      # nothing that could break the shell quoting
     # SINGLE_TOP|NEW_TASK: with only NEW_TASK a running Spotify is raised and the intent dropped

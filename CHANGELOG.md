@@ -23,6 +23,8 @@ a TV, a camera and a phone page can be switched on.
 - Speech recognition stays in memory, so the first command after quiet hours does not wait for the disk. A log of numbers, never words, shows what takes long.
 - The local services answer only programs on the host and the pages of the assistant, not other websites that are open in a browser there.
 - aiohttp 3.14.4, which fixes known vulnerabilities.
+- Spotify opens its app and waits up to 6 seconds for the Echo's player when that has gone offline in quiet hours. Before, "play ..." then only showed a search.
+- After the local model restarts, its instructions are read ahead, so the next request does not wait for that.
 
 **Tested** with every change, on fresh Ubuntu, Debian and Arch systems, with a stand-in for the Echo and computer-made speech: installing, spoken commands, updating
 and going back, restarting, a changed Echo address, uninstalling.

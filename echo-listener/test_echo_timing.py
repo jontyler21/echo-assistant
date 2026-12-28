@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """echo_timing: numbers and fixed names only, private files, a readable summary; and the listener writes one row per request."""
+import asyncio
 import contextlib
 import io
 import json
@@ -9,6 +10,7 @@ import subprocess
 import sys
 import tempfile
 import threading
+import time
 import unittest
 from unittest import mock
 
@@ -18,14 +20,14 @@ import echo_listener as L  # noqa: E402
 import echo_timing as T  # noqa: E402
 
 LAT = {"t_wake": 1.0, "t_voice_end": 100.0, "t_pub": 100.9, "route": "brain:timer", "how": "early", "stt": "speculative", "gate_ms": 88,
-       "wake_ms": 320.4, "speech_ms": 1500.0, "endpoint_ms": 480.6, "stt_ms": 0.2, "brain_ms": 310.0, "tts_ms": 95.0, "tts_cached": False, "parts": 1,
+       "wake_ms": 320.4, "speech_ms": 1500.0, "endpoint_ms": 480.6, "stt_ms": 0.2, "brain_ms": 310.0, "music_ms": 2100.4, "tts_ms": 95.0, "tts_cached": False, "parts": 1,
        "publish_ms": 6.0, "play_ms": 120.0, "play_src": "mic", "only_heard": "secret words", "ha_code": "secret words"}
 
 
 class Rows(unittest.TestCase):
     def test_every_stage_and_the_totals(self):
         r = T.build_row(LAT, now=5)
-        self.assertEqual((r["ts"], r["route"], r["brain_ms"], r["gate_ms"], r["endpoint_ms"]), (5, "brain:timer", 310, 88, 481))
+        self.assertEqual((r["ts"], r["route"], r["brain_ms"], r["music_ms"], r["gate_ms"], r["endpoint_ms"]), (5, "brain:timer", 310, 2100, 88, 481))
         self.assertEqual((r["to_publish_ms"], r["to_sound_ms"]), (900, 1020))
         self.assertIs(r["tts_cached"], False)
 
@@ -103,6 +105,24 @@ class Listener(unittest.TestCase):
             out, rows = self.go(LAT)
         self.assertIn("timing log write failed: OSError", out)
         self.assertEqual(rows, [])
+
+
+class Music(unittest.TestCase):
+    def test_the_spotify_step_is_timed(self):
+        lis = L.Listener(type("A", (), {"once": True, "inject": None, "show": False, "wake": "hey_jarvis"})())
+        lis.vs.set = lambda *a, **k: None
+        lis.lat = {"route": "brain:music"}
+
+        async def say(*a, **k):
+            return None
+        lis.say = say
+
+        def play(q, raw=None):
+            time.sleep(0.05)
+            return "Playing Kind of Blue."
+        with mock.patch.object(L.spotify_echo, "playing", lambda: False), mock.patch.object(L.spotify_echo, "play", play), contextlib.redirect_stdout(io.StringIO()):
+            asyncio.run(lis.music("play kind of blue", "play:kind of blue"))
+        self.assertGreaterEqual(T.build_row(lis.lat)["music_ms"], 50)
 
 
 if __name__ == "__main__":

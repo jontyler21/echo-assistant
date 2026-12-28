@@ -12,6 +12,7 @@ import http.client
 import json
 import os
 import re
+import threading
 import time
 import urllib.request
 import zoneinfo
@@ -29,6 +30,9 @@ import echo_weather
 HEARD = os.path.expanduser(os.environ.get("ECHO_HEARD_LOG", "~/.local/state/echo-listener/heard.jsonl"))
 KEEP_DAYS = 90
 BUSY_TIMEOUT_S = 2.0          # the model is working for someone else: wait this long at most, then the old lanes
+WARM_CHECK_S = 15.0           # look this often whether the model server was restarted
+WARM_FRESH_S = 300.0          # instructions used this recently are taken to be still in the model's cache
+WARM_TIMEOUT_S = 30.0         # a processor without a graphics card needs this long for the first read
 CLAUDE_FAIL = "Sorry, I could not reach Claude for that."
 WRONG = re.compile(r"^(?:no[, ]+)?(?:that(?:'s| was| is) (?:wrong|not right|not what i (?:said|asked|meant|wanted))|wrong answer|you got that wrong)[.!]?$", re.I)
 _collector = contextvars.ContextVar("echo_say_collector", default=None)
@@ -402,8 +406,8 @@ async def turn(lis, text, mod, log=print, post=None):
         log("brain: the model is reserved; using the old lanes")
         return False
     if post is None:
-        lm = brain_model(lis)
-        post = B.poster(lm, BUSY_TIMEOUT_S if await asyncio.to_thread(busy, lm) else B.TIMEOUT_S)
+        w = warmer(lis, log)
+        post = B.poster(w.lm, await asyncio.to_thread(time_limit, w))
     lis.vs.set("thinking", text=text, hint="Thinking")
     # The open-microphone rules always, also right after the wake word: the wake word is sometimes heard by mistake, or by people who then talk to
     # each other. 160 held-back lines: talk ignored 66 of 80 (told B.NAMED: 37), real requests 80 of 80 (79).
@@ -416,6 +420,7 @@ async def turn(lis, text, mod, log=print, post=None):
         log(f"brain: no decision after {(time.monotonic() - t0) * 1000:.0f} ms ({type(e).__name__}); using the old lanes")
         log_heard({"text": text, "calls": None, "why": type(e).__name__})
         return False
+    warmer(lis, log).used()
     ms = (time.monotonic() - t0) * 1000
     lis.lat["brain_ms"] = ms
     names = "+".join(c.name + (":" + c.args["action"] if "action" in c.args else "") for c in calls)
@@ -491,12 +496,81 @@ def brain_model(lis):
     return lis._brain_lm
 
 
-def warm(lis, log=print):
-    """Reads the instructions into the model's cache at start, so the first request is not slower (a thread)."""
-    try:
-        t0 = time.monotonic()
-        B.poster(brain_model(lis), 20)(dict(messages=B.messages("Hello."), tools=B.TOOLS, tool_choice="required", temperature=0, max_tokens=1,
-                                            chat_template_kwargs={"enable_thinking": False}))
-        log(f"brain on: every request goes to the local model (warmed in {(time.monotonic() - t0) * 1000:.0f} ms; ECHO_BRAIN=off turns it off)")
-    except Exception as e:
-        log(f"brain on, but the model did not answer yet ({type(e).__name__}); the old lanes are the backup")
+def warmer(lis, log=print):
+    if getattr(lis, "_brain_warmer", None) is None:
+        lis._brain_warmer = Warmer(brain_model(lis), log)
+    return lis._brain_warmer
+
+
+def time_limit(w):
+    """How long a decision may take. Short while the server works for somebody else; our own warm-up is no such work: the request needs it."""
+    return BUSY_TIMEOUT_S if not w.running and busy(w.lm) else B.TIMEOUT_S
+
+
+class Warmer:
+    """Keeps the instructions (about 3,000 tokens) in the model server's cache, so a request does not wait while they are read (2.4 s measured on a
+    graphics card after a restart, 0.3 s with them in the cache). They are read again when the server comes back after a restart, when a reservation
+    ends, and at the wake word after a quiet time, because another program may have pushed them out. The calls block: use a thread."""
+
+    def __init__(self, lm, log=print, clock=time.monotonic, leased=None):
+        self.lm, self.log, self.clock = lm, log, clock
+        self.leased = leased or (lambda: echo_local_tier.RESPECT_LEASE and echo_local_tier.lease_held())
+        self.port = None            # the port whose server has read the instructions
+        self.failed = False         # the last try failed and was logged: a server that keeps refusing is not logged every time
+        self.last = 0.0             # when they were last used there
+        self._one = threading.Lock()
+
+    @property
+    def running(self):
+        return self._one.locked()
+
+    def used(self):
+        """A real request was answered: the instructions are in the cache now."""
+        self.port, self.last = self.lm.port, self.clock()
+
+    def warm(self):
+        """One request for one token -> True when the model has read the instructions. Left out while the model is reserved or busy."""
+        if not self._one.acquire(blocking=False):
+            return False
+        try:
+            if self.leased() or busy(self.lm):
+                return False
+            t0 = time.monotonic()
+            B.poster(self.lm, WARM_TIMEOUT_S)(dict(messages=B.messages("Hello."), tools=B.TOOLS, tool_choice="required", temperature=0, max_tokens=1,
+                                                   chat_template_kwargs={"enable_thinking": False}))
+            self.used()
+            self.failed = False
+            self.log(f"brain: instructions ready in the model's cache ({(time.monotonic() - t0) * 1000:.0f} ms)")
+            return True
+        except (OSError, ValueError, http.client.HTTPException) as e:
+            self.port = None
+            if not self.failed:
+                self.log(f"brain: the model did not take its instructions ({type(e).__name__})")
+            self.failed = True
+            return False
+        finally:
+            self._one.release()
+
+    def check(self):
+        """One look at the server: read the instructions if it was away, reserved or replaced since the last look."""
+        if self.running:
+            return
+        port, _ = self.lm.pick()
+        if self.leased() or not self.lm.probe(port):
+            self.port = None
+        elif self.port != port:
+            self.warm()
+
+    def wake(self):
+        """At the wake word: the time while the person speaks is enough to read the instructions. Not after a recent request: that would push the
+        conversation so far out of the cache."""
+        if self.port is None or self.clock() - self.last > WARM_FRESH_S:
+            self.warm()
+
+    async def run(self, every=None):
+        while True:
+            try:
+                await asyncio.to_thread(self.check)
+            except Exception as e:
+                self.log(f"brain: warm-up check failed ({type(e).__name__})")
+            await asyncio.sleep(WARM_CHECK_S if every is None else every)

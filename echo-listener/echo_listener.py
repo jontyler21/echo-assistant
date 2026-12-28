@@ -2811,7 +2811,7 @@ class Listener:
             return f"{L[k]:.0f}" if k in L else "-"
         parts = [f"route={L['route']}", f"wake {ms('wake_ms')}"] + ([f"gate {ms('gate_ms')}"] if "gate_ms" in L else [])
         parts += [f"speech {ms('speech_ms')}", f"endpoint {ms('endpoint_ms')} ({L.get('how', '-')})", f"stt {ms('stt_ms')}"]
-        for k, name in (("brain_ms", "brain"), ("ha_ms", "ha"), ("claude_ms", "claude"), ("nav_ms", "nav"), ("local_ms", "local"), ("tier_ms", "tier")):
+        for k, name in (("brain_ms", "brain"), ("ha_ms", "ha"), ("claude_ms", "claude"), ("nav_ms", "nav"), ("local_ms", "local"), ("tier_ms", "tier"), ("music_ms", "music")):
             if k in L:
                 parts.append(f"{name} {ms(k)}")
         if "tts_ms" in L:
@@ -3455,6 +3455,7 @@ class Listener:
         if wt is not None and wt.is_alive():
             await asyncio.to_thread(wt.join, 10)   # let the wake-word pause finish first
         was_playing = getattr(duck, "paused", None) is not None or await asyncio.to_thread(se.playing)
+        t0 = time.monotonic()
         try:
             if cmd == "pause?" and not was_playing:
                 return await self.ask_home_assistant(text)   # a bare "stop" may be meant for a timer
@@ -3478,6 +3479,7 @@ class Listener:
             log(f"spotify {cmd.split(':')[0]} error: {type(e).__name__}: {e}")
             self.vs.set("error", text=text, hint="Spotify did not answer")
             return await self.say("Sorry, Spotify did not answer.")
+        self.lat["music_ms"] = (time.monotonic() - t0) * 1000
         log(f"spotify {cmd.split(':')[0]}: {T(reply)}")
         if cmd == "now" or cmd.startswith("play:") or "Here is" in reply:   # say WHAT plays, or the question
             await self.say(reply)
@@ -3770,7 +3772,8 @@ class Listener:
         if not self.args.inject:
             asyncio.ensure_future(self.prewarm())
             if BRAIN:
-                asyncio.ensure_future(asyncio.to_thread(echo_actions.warm, self, log))
+                log("brain on: every request goes to the local model (ECHO_BRAIN=off turns it off)")
+                self.warm_task = asyncio.ensure_future(echo_actions.warmer(self, log).run())   # its instructions stay in the cache, also after a model restart
             if TTS_CLOCK:
                 asyncio.ensure_future(self.clock_prerender())
         pump_t = asyncio.ensure_future(pump())
@@ -3803,6 +3806,8 @@ class Listener:
                 if self.tv_hush is not None and not self.args.inject:
                     self.tv_hush.on_wake()   # background thread
                 echo_memory.default().on_wake()   # WallPanel (overlay) comes to the front at full speed
+                if BRAIN and not self.args.inject:   # read again while the person speaks, if another program pushed the instructions out
+                    asyncio.get_running_loop().run_in_executor(None, echo_actions.warmer(self, log).wake)
                 if ECHO_MUSIC:   # token, device id and API connection ready before a music command
                     asyncio.get_running_loop().run_in_executor(None, spotify_warm)
                 self.ack_skipped = bool(self.chime_url) and not self.ack_wanted()

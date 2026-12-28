@@ -9,6 +9,7 @@
   endpoint_ms, stt_ms   waiting for the end of speech; waiting for the transcript after it
   brain_ms              the local model choosing what to do (echo_brain.py)
   ha_ms, claude_ms, nav_ms, local_ms, tier_ms    Home Assistant, Claude, opening a page, the local model's or the tier's answer
+  music_ms              Spotify on the Echo: finding what to play and starting it, also waiting for its player to come online
   tts_ms, tts_cached, parts   making the voice of the first part of the reply; whether it was ready; number of parts
   publish_ms, play_ms   handing the sound to the Echo; until it was heard
   to_publish_ms, to_sound_ms  end of speech -> reply handed over, -> reply heard
@@ -28,7 +29,7 @@ import echo_wakelog  # noqa: E402
 ENABLED = os.environ.get("ECHO_TIMING_LOG", "on").strip().lower() not in ("0", "off", "false", "no")
 PATH = os.path.expanduser(os.environ.get("ECHO_TIMING_PATH", "~/.local/state/echo-listener/timings.jsonl"))
 STAGES = ("gate_ms", "wake_ms", "speech_ms", "endpoint_ms", "stt_ms", "brain_ms", "ha_ms", "claude_ms", "nav_ms", "local_ms",
-          "tier_ms", "tts_ms", "publish_ms", "play_ms")
+          "tier_ms", "music_ms", "tts_ms", "publish_ms", "play_ms")
 TOTALS = ("to_publish_ms", "to_sound_ms")
 _NAME = re.compile(r"[a-z0-9_.:-]{1,40}")
 

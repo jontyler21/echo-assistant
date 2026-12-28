@@ -134,6 +134,69 @@ class T(unittest.TestCase):
         self.assertTrue(reply.startswith("Spotify doesn't let me open Discover Weekly directly. Here is"))
         self.assertTrue(any("MEDIA_PLAY_FROM_SEARCH" in c and "'my discover weekly'" in c for c in self.e.cmds))
 
+    def connect(self, online_after, error="The Echo's Spotify player is not online."):
+        """A Web API that knows the Echo's player only after `online_after` seconds of waiting. The clock moves only by waiting."""
+        self.t, self.logs, tries = 0.0, [], []
+
+        class FakeAPI:
+            class SpotifyError(Exception):
+                pass
+
+            @staticmethod
+            def play(q, raw=None):
+                tries.append(q)
+                if self.t < online_after:
+                    raise FakeAPI.SpotifyError(error)
+                return "Playing Kind of Blue."
+
+        def sleep(s):
+            self.t += s
+        old = se._sleep, se._clock, se.log
+        se._api, se._sleep, se._clock, se.log = lambda: FakeAPI, sleep, lambda: self.t, self.logs.append
+        self.addCleanup(lambda: (setattr(se, "_sleep", old[0]), setattr(se, "_clock", old[1]), setattr(se, "log", old[2])))
+        return tries
+
+    def searched(self):
+        return any("MEDIA_PLAY_FROM_SEARCH" in c for c in self.e.cmds)
+
+    def test_waits_for_the_player_to_come_online(self):
+        self.connect(2.0)
+        self.assertEqual(se.play("kind of blue"), "Playing Kind of Blue.")
+        self.assertFalse(self.searched())
+        self.assertEqual(self.e.front, "wallpanel")        # the microphone stays on
+        self.assertIn("online after 2.0 s", self.logs[-1])
+
+    def test_player_online_at_once_is_not_logged(self):
+        self.connect(0)
+        self.assertEqual(se.play("kind of blue"), "Playing Kind of Blue.")
+        self.assertEqual((self.t, self.logs), (0.0, []))
+
+    def test_idle_spotify_is_opened_once_to_come_online(self):
+        """The app can run for days and still be gone from Spotify's list of players: opening it registers it again."""
+        self.connect(2.0)
+        se.play("kind of blue")
+        self.assertEqual(sum(c.startswith("am start -n com.spotify.music") for c in self.e.cmds), 1)
+
+    def test_spotify_just_started_is_not_opened_twice(self):
+        self.e.running = False
+        self.connect(2.0)
+        se.play("kind of blue")
+        self.assertEqual(sum(c.startswith("am start -n com.spotify.music") for c in self.e.cmds), 1)
+
+    def test_player_that_stays_offline_falls_back_to_search(self):
+        self.connect(1e9)
+        se.SEARCH_WATCH_S = 0.1
+        self.assertTrue(se.play("kind of blue").startswith("Here is Spotify's search"))
+        self.assertTrue(self.searched())
+        self.assertIn("not online", self.logs[0])
+        self.assertNotIn("kind of blue", " ".join(self.logs))      # numbers and reasons only, never what was asked
+
+    def test_other_errors_are_not_repeated(self):
+        tries = self.connect(1e9, "Spotify is rate limiting us. Try again in a minute.")
+        with self.assertRaisesRegex(se.SpotifyError, "rate limiting"):
+            se.play("kind of blue")
+        self.assertEqual(len(tries), 1)
+
     def test_followup_idle_is_cheap(self):
         import spotify_host as sh
         sh._fstate.update(last=None, pending=None)
