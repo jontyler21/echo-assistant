@@ -52,6 +52,8 @@ class Shutdown(unittest.TestCase):
         src = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "echo_listener.py")).read()
         self.assertIn("blocking=in_daemon_thread", src)
         self.assertIn("await in_daemon_thread(spotify_echo.watch_tick)", src)
+        self.assertIn("echo_actions.warmer(self, log).run(in_daemon_thread)", src)      # reading the instructions can take 30 s
+        self.assertIn("in_daemon_thread(echo_actions.warmer(self, log).wake)", src)
 
     def test_result_and_exception_pass_through(self):
         async def go():

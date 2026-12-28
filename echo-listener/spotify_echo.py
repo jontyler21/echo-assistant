@@ -246,6 +246,15 @@ SEARCH_WATCH_S = float(os.environ.get("ECHO_SPOTIFY_SEARCH_WATCH", "90"))
 CONNECT_WAIT_S = float(os.environ.get("ECHO_SPOTIFY_CONNECT_WAIT_S", "6"))    # wait this long for the Echo's player to come online
 
 
+def _keep_dashboard_front():
+    """Spotify's window can come up after WallPanel was raised. In front it would keep the microphone off while the music plays."""
+    try:
+        if not wallpanel_front():
+            front_wallpanel()
+    except SpotifyError:
+        pass                                           # the music plays already: that is the answer
+
+
 def _play_online(sh, query, raw, opened):
     """sh.play(), waiting up to CONNECT_WAIT_S while Spotify does not list the Echo's player. An idle Spotify app drops off that list
     although it keeps running, and comes back some moments after it is opened. `opened`: it was opened just now.
@@ -262,6 +271,8 @@ def _play_online(sh, query, raw, opened):
                 raise
             why = str(e)                               # one of two fixed sentences, without what was asked
         else:
+            if opened:
+                _keep_dashboard_front()
             if tries > 1:
                 log(f"spotify: player online after {_clock() - t0:.1f} s ({tries} tries)")
             return reply

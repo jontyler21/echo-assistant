@@ -510,7 +510,7 @@ def time_limit(w):
 class Warmer:
     """Keeps the instructions (about 3,000 tokens) in the model server's cache, so a request does not wait while they are read (2.4 s measured on a
     graphics card after a restart, 0.3 s with them in the cache). They are read again when the server comes back after a restart, when a reservation
-    ends, and at the wake word after a quiet time, because another program may have pushed them out. The calls block: use a thread."""
+    ends, and at the wake word after a quiet time, because another program may have pushed them out. The calls block: use a daemon thread."""
 
     def __init__(self, lm, log=print, clock=time.monotonic, leased=None):
         self.lm, self.log, self.clock = lm, log, clock
@@ -567,10 +567,11 @@ class Warmer:
         if self.port is None or self.clock() - self.last > WARM_FRESH_S:
             self.warm()
 
-    async def run(self, every=None):
+    async def run(self, blocking, every=None):
+        """`blocking`: how the calls run, the listener's in_daemon_thread, so that a slow model never holds up a stop."""
         while True:
             try:
-                await asyncio.to_thread(self.check)
+                await blocking(self.check)
             except Exception as e:
                 self.log(f"brain: warm-up check failed ({type(e).__name__})")
             await asyncio.sleep(WARM_CHECK_S if every is None else every)

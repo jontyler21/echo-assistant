@@ -3773,7 +3773,7 @@ class Listener:
             asyncio.ensure_future(self.prewarm())
             if BRAIN:
                 log("brain on: every request goes to the local model (ECHO_BRAIN=off turns it off)")
-                self.warm_task = asyncio.ensure_future(echo_actions.warmer(self, log).run())   # its instructions stay in the cache, also after a model restart
+                self.warm_task = asyncio.ensure_future(echo_actions.warmer(self, log).run(in_daemon_thread))   # its instructions stay in the cache, also after a model restart
             if TTS_CLOCK:
                 asyncio.ensure_future(self.clock_prerender())
         pump_t = asyncio.ensure_future(pump())
@@ -3807,7 +3807,7 @@ class Listener:
                     self.tv_hush.on_wake()   # background thread
                 echo_memory.default().on_wake()   # WallPanel (overlay) comes to the front at full speed
                 if BRAIN and not self.args.inject:   # read again while the person speaks, if another program pushed the instructions out
-                    asyncio.get_running_loop().run_in_executor(None, echo_actions.warmer(self, log).wake)
+                    asyncio.ensure_future(in_daemon_thread(echo_actions.warmer(self, log).wake))
                 if ECHO_MUSIC:   # token, device id and API connection ready before a music command
                     asyncio.get_running_loop().run_in_executor(None, spotify_warm)
                 self.ack_skipped = bool(self.chime_url) and not self.ack_wanted()

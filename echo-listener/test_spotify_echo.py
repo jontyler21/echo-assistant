@@ -183,6 +183,33 @@ class T(unittest.TestCase):
         se.play("kind of blue")
         self.assertEqual(sum(c.startswith("am start -n com.spotify.music") for c in self.e.cmds), 1)
 
+    def test_dashboard_is_raised_again_when_spotify_came_up_late(self):
+        """Spotify's window can appear after the dashboard was raised; left in front, it would keep the microphone off while music plays."""
+        self.connect(2.0)
+        real, raised = self.e.sh, []
+
+        def sh(script, timeout=8.0):
+            out = real(script, timeout)
+            if script.startswith("am start -n xyz.wallpanel"):
+                raised.append(1)
+                if len(raised) == 1:
+                    self.e.front = "spotify"
+            return out
+        se._sh = sh
+        self.assertEqual(se.play("kind of blue"), "Playing Kind of Blue.")
+        self.assertEqual(self.e.front, "wallpanel")
+
+    def test_an_unreadable_window_list_does_not_hide_that_music_plays(self):
+        self.connect(2.0)
+        real = self.e.sh
+
+        def sh(script, timeout=8.0):
+            if "mResumedActivity" in script:
+                raise se.SpotifyError("The Echo is not reachable.")
+            return real(script, timeout)
+        se._sh = sh
+        self.assertEqual(se.play("kind of blue"), "Playing Kind of Blue.")
+
     def test_player_that_stays_offline_falls_back_to_search(self):
         self.connect(1e9)
         se.SEARCH_WATCH_S = 0.1

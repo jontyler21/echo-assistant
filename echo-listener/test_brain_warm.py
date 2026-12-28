@@ -9,6 +9,7 @@ import tempfile
 import threading
 import time
 import unittest
+from unittest import mock
 
 TMP = tempfile.mkdtemp(prefix="warm-test-")
 os.environ.update(ECHO_BRAIN="on", ECHO_DUCK="0", ECHO_MEM="0", ECHO_HEARD_LOG=TMP + "/heard.jsonl", ECHO_LOCAL_STATUS=TMP + "/st.json",
@@ -164,13 +165,32 @@ class Warm(unittest.TestCase):
         self.w.check = look
 
         async def go():
-            t = asyncio.ensure_future(self.w.run(every=0.01))
+            t = asyncio.ensure_future(self.w.run(asyncio.to_thread, every=0.01))
             end = time.monotonic() + 5
             while len(looks) < 3 and time.monotonic() < end:
                 await asyncio.sleep(0.01)
             t.cancel()
         asyncio.run(go())
         self.assertGreaterEqual(len(looks), 3)
+
+    def test_a_stuck_warm_up_does_not_hold_up_a_stop(self):
+        """asyncio.run() waits for asyncio.to_thread's threads: systemd would kill the listener after 10 s."""
+        import echo_listener as L
+        self.m.go.clear()
+
+        async def go():
+            t = asyncio.ensure_future(self.w.run(L.in_daemon_thread))
+            await asyncio.to_thread(self.m.asked.wait, 5)
+            t.cancel()
+        t0 = time.monotonic()
+        asyncio.run(go())
+        self.assertTrue(self.w.running)
+        self.assertLess(time.monotonic() - t0, 2)
+        with mock.patch.object(threading, "excepthook", lambda a: None):      # the abandoned thread finds its event loop gone, as at a real stop
+            self.m.go.set()
+            for t in threading.enumerate():
+                if t.name == "tap-poll":
+                    t.join(5)
 
     def test_model_down_is_no_error(self):
         self.m.stop()
