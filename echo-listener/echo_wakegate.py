@@ -23,6 +23,8 @@ import os
 import re
 import time
 
+from echo_wakename import NAME
+
 MODES = ("off", "shadow", "on")
 
 
@@ -44,7 +46,8 @@ RING_S = _float(os.environ.get("ECHO_WAKE_GATE_RING_S"), 1.6, 0.4, 4.0)
 TIMEOUT_S = _float(os.environ.get("ECHO_WAKE_GATE_TIMEOUT_S"), 1.0, 0.2, 5.0)
 
 # How Parakeet writes "hey jarvis" (and near misses). "hey" alone is not enough.
-WAKE_WORDS = frozenset("jarvis travis service jarvas jarvus jervis".split())
+# With another name (echo_wakename.py) its spellings have become "jarvis" already, and "travis" or "service" mean nothing.
+WAKE_WORDS = frozenset("jarvis travis service jarvas jarvus jervis".split() if NAME.is_jarvis else ["jarvis"])
 PARTIAL = "arvis"
 FUZZY_RATIO = 0.8          # difflib ratio against "jarvis": one letter added, dropped or changed
 
@@ -55,14 +58,18 @@ def ring_chunks(chunk_s, ring_s=None):
 
 
 def _word_ok(t):
-    if t in WAKE_WORDS or PARTIAL in t:
+    if t in WAKE_WORDS:
+        return True
+    if not NAME.is_jarvis:
+        return False
+    if PARTIAL in t:
         return True
     return 5 <= len(t) <= 8 and difflib.SequenceMatcher(None, t, "jarvis").ratio() >= FUZZY_RATIO
 
 
 def matches(text):
     """True when the transcript contains the wake phrase or a near miss of it (case-insensitive, by token)."""
-    toks = re.findall(r"[a-z]+", (text or "").lower())
+    toks = re.findall(r"[a-z]+", (NAME.at_wake(text) or "").lower())
     if any(_word_ok(t) for t in toks):
         return True
     return any((a + b) in WAKE_WORDS for a, b in zip(toks, toks[1:]))     # "jar vis"
@@ -71,6 +78,7 @@ def matches(text):
 def after(text):
     """What was said after the wake phrase; the phrase itself when nothing was, and None when the transcript does not have it.
     "service" is how the phrase is written now and then, but also a word of its own: it counts only after "hey" or as the first word."""
+    text = NAME.at_wake(text)
     toks = list(re.finditer(r"[a-z]+", (text or "").lower()))
     found = []          # (is there a "hey" before it, where the phrase starts, where it ends)
     for i, m in enumerate(toks):

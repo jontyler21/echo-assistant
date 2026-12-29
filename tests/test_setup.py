@@ -161,6 +161,22 @@ class Install(Base):
         env = self.m.environment(self.m.load()[0])
         self.assertEqual((env["BRIDGE_SESSIONS"], env["BRIDGE_CLAUDE"], env["ECHO_HEARD_LOG"]), ("off", "off", ""))
 
+    def test_the_wake_word(self):
+        def env(extra):
+            self.settings(GOOD.format(d=self.d) + "[assistant]\n" + extra)
+            cfg, bad = self.m.load()
+            self.assertEqual(bad, [])
+            e = self.m.environment(cfg)
+            return e["ECHO_WAKE_NAMES"], e["ECHO_WAKE_MODEL"]
+        self.assertEqual(env(""), ("hey_jarvis", "builtin"), "the default must stay as it was")
+        self.assertEqual(env('wake_model = "own"'), ("hey_jarvis", "own"))
+        self.assertEqual(env('wake_word = "okay nocti"'), ("okay_nocti", "own"), "the image has no model for it")
+        self.assertEqual(env('wake_word = "okay nocti or nocti"'), ("okay_nocti,nocti", "own"))
+        for wrong in ('"nokti"', '["nocti"]', "3"):
+            self.settings(GOOD.format(d=self.d) + f"[assistant]\nwake_word = {wrong}\n")
+            self.assertEqual([b for b in self.m.load()[1] if "wake_word must be one of" in b][1:], [], wrong)
+            self.assertTrue(any("wake_word must be one of" in b for b in self.m.load()[1]), wrong)
+
     def test_edited_file_survives_uninstall(self):
         self.go("install"); p = self.d / "units/echo-tts.service"; p.write_text("edited")
         self.go("uninstall"); self.assertEqual(p.read_text(), "edited")

@@ -33,7 +33,19 @@ class Licences(unittest.TestCase):
 
 class Clips(unittest.TestCase):
     def test_no_near_miss_contains_the_wake_phrase(self):
-        self.assertFalse([p for p in phrases.NEAR + phrases.SPEECH if "hey jarvis" in p.lower()])
+        for name, phrase in phrases.PHRASES.items():
+            words = phrase.text.lower().split()[-1] if name != "hey_jarvis" else "hey jarvis"       # "jarvis" without the "hey" is a near miss, on purpose
+            self.assertFalse([p for p in phrase.near + phrase.unseen + phrases.SPEECH if f" {words} " in f" {p.lower()} "], name)
+
+    def test_the_test_only_phrases_are_not_learned(self):
+        for name, phrase in phrases.PHRASES.items():
+            self.assertFalse(set(phrase.unseen) & set(phrase.near + phrases.SPEECH), name)
+
+    def test_every_phrase_can_be_spoken(self):
+        for name, phrase in phrases.PHRASES.items():
+            self.assertTrue(phrase.ipa and all(weight > 0 for _, weight in phrase.ipa), name)
+            self.assertGreaterEqual(len(set(phrase.near)), 60, name)
+            self.assertLess(phrase.seconds[0], phrase.seconds[1])
 
     def test_the_phrase_ends_where_the_label_says(self):
         out = F.place(np.ones(8000), np.full(99999, 2.0), np.full(99999, 3.0), 30, 30000)

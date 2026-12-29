@@ -2,7 +2,7 @@
 """Always-on voice listener for the Echo Show 5 (host side, stdlib only).
 
 Mic audio comes from the Echo over `adb exec-out spicap` (16 kHz S16 mono).
-Wake word: Wyoming openWakeWord (hey_jarvis). Command: energy VAD -> Wyoming
+Wake word: Wyoming openWakeWord (hey_jarvis, or the names in ECHO_WAKE_NAMES). Command: energy VAD -> Wyoming
 Whisper. Routing: navigation and "Claude ..." are handled here; everything else
 goes to Home Assistant's conversation agent (lights, timers, questions, HA's own
 "claude {command}" intents). Every reply is spoken in the one Kokoro voice
@@ -51,6 +51,7 @@ import echo_live_audio   # mic audio for the phone's camera view; ECHO_LIVE_AUDI
 import echo_bark   # dog-sound alerts while the owner's phone is away; ECHO_BARK=off turns off
 import echo_notes   # household notes on the dashboard; ECHO_NOTES=off turns off
 import echo_lookup   # 'what are the Morning Signals headlines', 'look up X': local search + local model; ECHO_LOOKUP=off turns off
+from echo_wakename import NAME   # "Hey Jarvis", or the name in ECHO_WAKE_NAMES
 import echo_barge   # interrupt Jarvis while it speaks (the wake word or a tap); ECHO_BARGE=off turns the voice part off
 import echo_news   # 'give me the news' reads the dashboard's headlines; ECHO_NEWS=off turns off
 import echo_dogcam   # 'privacy mode on/off' = the camera's lens cover; ECHO_DOGCAM=off turns off
@@ -430,7 +431,7 @@ _STT_PROMPT_WORDS = {w.strip().lower() for w in os.environ.get(
 
 
 def stt_clean(text) -> str:
-    t = (text or "").strip()
+    t = NAME.heard((text or "").strip())
     if not STT_NOISE_FILTER:
         return t
     low = t.lower()
@@ -440,6 +441,12 @@ def stt_clean(text) -> str:
     if low.startswith("vocabulary") or (len(items) >= 4 and sum(i in _STT_PROMPT_WORDS for i in items) >= 4):
         return ""
     return t
+
+
+def wake_names(args=None) -> list:
+    """The wake word models to ask the wake word container for."""
+    asked = getattr(args, "wake", None)
+    return asked.split(",") if asked else list(NAME.models)
 
 
 async def transcribe(pcm: bytes) -> str:
@@ -903,6 +910,8 @@ class VoiceState:
 
     def set(self, state, **kw):
         self.state = state
+        if kw.get("text"):
+            kw["text"] = NAME.shown(kw["text"])
         self._put(dict(kw, state=state))
 
     def level(self, value):
@@ -1920,7 +1929,7 @@ class Listener:
         r, w = await asyncio.wait_for(asyncio.open_connection(*WAKE), 5)
         det = None
         try:
-            await wy_send(w, "detect", {"names": [self.args.wake]})
+            await wy_send(w, "detect", {"names": wake_names(self.args)})
             await wy_send(w, "audio-start", AUDIO_FMT)
             det = asyncio.ensure_future(self._read_detection(r))
             ring = collections.deque(maxlen=echo_wakegate.ring_chunks(CHUNK_S) if echo_wakegate is not None else 20)
@@ -2311,7 +2320,7 @@ class Listener:
             raise
         det = tapf = None
         try:
-            await wy_send(w, "detect", {"names": [self.args.wake]})
+            await wy_send(w, "detect", {"names": wake_names(self.args)})
             await wy_send(w, "audio-start", AUDIO_FMT)
             self.wake_ok = True
             det = asyncio.ensure_future(self._read_detection(r))
@@ -3658,7 +3667,7 @@ class Listener:
             self.chime_len = wav_seconds(chime)
             self.chime_url = await asyncio.to_thread(install_chime, chime)
             log(f"wake chime on ({self.chime_len * 1000:.0f} ms, {self.chime_url})")
-        log(f"listening for '{self.args.wake}' (capture starts at the wake detection; "
+        log(f"listening for '{', '.join(wake_names(self.args))}' (capture starts at the wake detection; "
             f"chime {'on' if CHIME else 'off'})")
 
         bark = None
@@ -3912,8 +3921,9 @@ async def selftest(args):
             extra = ""
             if name == "openWakeWord":
                 models = [m["name"] for x in d.get("wake", []) for m in x.get("models", [])]
-                extra = f" models has {args.wake}: {args.wake in models}"
-                t = t if args.wake in models else "missing-model"
+                missing = [n for n in wake_names(args) if n not in models]
+                extra = f" models has {', '.join(wake_names(args))}: {not missing}"
+                t = "missing-model" if missing else t
             res(name, t == "info", f"{addr[1]} -> {t}{extra}")
         except Exception as e:
             res(name, False, repr(e))
@@ -3957,7 +3967,7 @@ def main():
     ap.add_argument("--inject", metavar="WAV", help="use this WAV as the mic (test mode)")
     ap.add_argument("--gain", type=int, default=int(os.environ.get("ECHO_GAIN_SHIFT", 3)),
                     help="spicap gain shift, 6 dB per step (default 3)")
-    ap.add_argument("--wake", default="hey_jarvis")
+    ap.add_argument("--wake", metavar="MODEL[,MODEL]", help="wake word models to listen for (default: ECHO_WAKE_NAMES, or hey_jarvis)")
     ap.add_argument("--no-show", dest="show", action="store_false",
                     help="do not switch the Echo to the Claude dashboard for Claude commands")
     args = ap.parse_args()

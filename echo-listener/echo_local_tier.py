@@ -28,6 +28,8 @@ import socket
 import threading
 import time
 
+from echo_wakename import NAME
+
 ENABLED = os.environ.get("ECHO_LOCAL_TIER", "on").lower() not in ("0", "off", "false", "no")
 CHAT_ENABLED = os.environ.get("ECHO_LOCAL_CHAT", "on").lower() not in ("0", "off", "false", "no")   # step 2 only
 LOCAL_HOST = os.environ.get("ECHO_LOCAL_HOST", "127.0.0.1")
@@ -79,7 +81,7 @@ BOTH_DOWN = "Sorry, neither Claude nor my local brain is answering."
 # transcripts, no held-out junk set. The question "Would you call that green?" is still answered in 3 of 4 passes. A stronger variant (bare "it/they" questions = overheard) caught
 # it 2/2 but IGNOREd "How long does it take?" and "How is the download doing?", so it was not used. ----
 
-SYSTEM = (
+SYSTEM = NAME.call(
     "You are Jarvis, the voice assistant on a kitchen smart speaker. The user's text is a speech "
     "transcript. Answer in plain spoken English, one or two short sentences, with no markdown, no lists, "
     "no emoji and no code.\n"
@@ -96,7 +98,7 @@ SYSTEM = (
     "Otherwise answer directly. If a clear request to you is missing one detail, ask one short question back.")
 
 # offline: no escalation is possible, so the model must do its best or say plainly that it cannot
-SYSTEM_OFFLINE = (
+SYSTEM_OFFLINE = NAME.call(
     "You are Jarvis, the voice assistant on a kitchen smart speaker. The user's text is a speech "
     "transcript. Answer in plain spoken English, one or two short sentences, with no markdown, no lists, "
     "no emoji and no code.\n"
@@ -579,7 +581,7 @@ class Tier:
     # -- the two tiers ---------------------------------------------------------------
     def _ask_local(self, text, offline):
         msgs = [{"role": "system", "content": SYSTEM_OFFLINE if offline else SYSTEM}]
-        msgs += self.ctx.messages() + [{"role": "user", "content": text}]
+        msgs += self.ctx.messages() + [{"role": "user", "content": NAME.shown(text)}]
         r = self.local(msgs, mathy(text))      # (messages, think): think briefly on arithmetic
         self._ttft = r.get("ttft")
         s = r.get("sentinel") or sentinel((r.get("text") or "") + " ") or "answer"

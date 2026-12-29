@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 """Make the phrases evaluate.py plays. None of these voices is used in training.
 
-  make_test_clips.py OUT --kokoro kokoro-v1.0.onnx --kokoro-voices voices-v1.0.bin --jarvis wake-word-benchmark/audio/jarvis
+  make_test_clips.py OUT --phrase hey_jarvis --kokoro kokoro-v1.0.onnx --kokoro-voices voices-v1.0.bin [--jarvis wake-word-benchmark/audio/jarvis]
 
-OUT/kokoro        "Hey Jarvis" from Kokoro's 54 voices             OUT/kokoro-near   phrases that only sound like it
-OUT/real          a Kokoro "hey" in front of real people's "Jarvis" (Picovoice's recordings, Apache 2.0)
-OUT/real-jarvis   the same recordings without the "hey"            OUT/breath        the phrase and a command in one breath
+OUT/kokoro         the phrase from Kokoro's 54 voices              OUT/kokoro-near    phrases that only sound like it
+OUT/breath         the phrase and a command in one breath          OUT/kokoro-unseen  the same, but phrases that training did not have either
+With --jarvis, for "Hey Jarvis" only, there are real people too (Picovoice's recordings, Apache 2.0):
+OUT/real           a Kokoro "hey" in front of their "Jarvis"       OUT/real-jarvis    the same recordings without the "hey"
 """
 import argparse
 from pathlib import Path
@@ -16,7 +17,7 @@ import phrases
 from make_clips import trim
 from sources import RATE, read_wav
 
-TAKES = [("Hey Jarvis!", 1.0), ("Hey Jarvis.", 1.2), ("Hey Jarvis?", 0.9), ("Hey, Jarvis.", 1.0)]
+TAKES = [("{}!", 1.0), ("{}.", 1.2), ("{}?", 0.9), ("{,}.", 1.0)]            # {,}: with a comma after the first word
 COMMANDS = ["what time is it?", "set a timer for ten minutes.", "turn it down a little.", "what is the weather tomorrow?"]
 HEY = "af_heart af_bella af_nova am_adam am_michael am_puck bf_emma bf_lily bm_george bm_lewis am_onyx af_sky".split()
 
@@ -30,24 +31,38 @@ def save(path: Path, x: np.ndarray, rate: int):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("out", type=Path)
+    ap.add_argument("--phrase", required=True, choices=phrases.PHRASES)
     ap.add_argument("--kokoro", required=True)
     ap.add_argument("--kokoro-voices", required=True)
-    ap.add_argument("--jarvis", required=True, type=Path)
+    ap.add_argument("--jarvis", type=Path)
     ap.add_argument("--voices", type=int, default=99, help="use only the first so many voices")
     a = ap.parse_args()
+    if a.jarvis and a.phrase != "hey_jarvis":
+        ap.error("--jarvis goes with --phrase hey_jarvis")
+    phrase = phrases.PHRASES[a.phrase]
+    takes = [(t.replace("{}", phrase.text).replace("{,}", phrase.text.replace(" ", ", ", 1)), speed) for t, speed in TAKES]
     from kokoro_onnx import Kokoro
-    from scipy.signal import resample_poly
     tts, rng = Kokoro(a.kokoro, a.kokoro_voices), np.random.default_rng(1)
-    near = [p for p in phrases.NEAR if "jarvis" not in p]
+    near = [p for p in phrase.near if "jarvis" not in p]
     for n, voice in enumerate(sorted(tts.get_voices())[:a.voices]):
         english = voice[0] in "ab"
         lang = "en-gb" if voice[0] == "b" else "en-us"
-        for i, (text, speed) in enumerate(TAKES if english else TAKES[:2]):
+        for i, (text, speed) in enumerate(takes if english else takes[:2]):
             save(a.out / "kokoro" / f"{voice}_{i}.wav", *tts.create(text, voice=voice, speed=speed, lang=lang))
         for i, text in enumerate(rng.choice(near, 3, replace=False)):
             save(a.out / "kokoro-near" / f"{voice}_{i}.wav", *tts.create(f"{text}.", voice=voice, speed=1.0, lang="en-us"))
+        for i, text in enumerate(phrase.unseen[n % 2::2] if english else []):
+            save(a.out / "kokoro-unseen" / f"{voice}_{i}.wav", *tts.create(f"{text}.", voice=voice, speed=1.0, lang=lang))
         if english:
-            save(a.out / "breath" / f"{voice}.wav", *tts.create(f"Hey Jarvis {COMMANDS[n % 4]}", voice=voice, speed=1.1, lang="en-us"))
+            save(a.out / "breath" / f"{voice}.wav", *tts.create(f"{phrase.text} {COMMANDS[n % 4]}", voice=voice, speed=1.1, lang="en-us"))
+    if a.jarvis:
+        real_people(a, tts, rng)
+    for folder in sorted(a.out.iterdir()):
+        print(folder.name, len(list(folder.glob("*.wav"))))
+
+
+def real_people(a, tts, rng):
+    from scipy.signal import resample_poly
     heys = []
     for voice in HEY:
         x, rate = tts.create("Hey.", voice=voice, speed=1.1, lang="en-us")
@@ -61,8 +76,6 @@ def main():
         hey = hey * np.sqrt((word ** 2).mean() / (hey ** 2).mean())
         save(a.out / "real" / path.name, np.concatenate([hey, np.zeros(int(rng.uniform(0, 0.06) * RATE)), word]), RATE)
         save(a.out / "real-jarvis" / path.name, x[-int(2.5 * RATE):], RATE)
-    for folder in sorted(a.out.iterdir()):
-        print(folder.name, len(list(folder.glob("*.wav"))))
 
 
 if __name__ == "__main__":

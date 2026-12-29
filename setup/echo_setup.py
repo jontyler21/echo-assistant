@@ -150,12 +150,14 @@ def _logins(v):
     return None if isinstance(v, list) and all(isinstance(x, str) and re.fullmatch(r"[^\s,\"'$`\\]+@[^\s,\"'$`\\]+", x) for x in v) else "must be a list of Tailscale logins such as you@example.com"
 
 
+WAKE_WORDS = {"hey jarvis": "hey_jarvis", "okay nocti": "okay_nocti", "nocti": "nocti", "okay nocti or nocti": "okay_nocti,nocti"}      # setting -> models
+
 SCHEMA = {
     "host": {"lan_ip": _ip, "timezone": _zone, "data_dir": _path},
     "echo": {"ip": _ip, "mac": _maybe(_mac), "usb_serial": _maybe(lambda v: None if re.fullmatch(r"[A-Za-z0-9]+", str(v)) else "must be letters and digits"), "volume_cap": _num(1, 15), "auto_dim": _flag},
     "home_assistant": {"run_container": _flag, "config_dir": _path, "weather_entity": _entity("weather"), "calendar_entity": _maybe(_entity("calendar")), "light_entity": _maybe(_entity("light")),
                        "notify_service": _maybe(_name), "climate": _climate},
-    "assistant": {"spoken_ack": _text, "wake_model": lambda v: None if v in ("builtin", "own") else 'must be "builtin" or "own"', "conversation": _flag, "followup_seconds": _num(3, 20), "spotify_device": _text, "keep_heard_text": _flag},
+    "assistant": {"spoken_ack": _text, "wake_word": lambda v: None if isinstance(v, str) and v in WAKE_WORDS else "must be one of: " + ", ".join(f'"{w}"' for w in WAKE_WORDS), "wake_model": lambda v: None if v in ("builtin", "own") else 'must be "builtin" or "own"', "conversation": _flag, "followup_seconds": _num(3, 20), "spotify_device": _text, "keep_heard_text": _flag},
     "local_model": {"enabled": _flag, "server": lambda v: None if v in ("own", "builtin") else 'must be "own" or "builtin"', "port": _num(1024, 65535), "model": _maybe(lambda v: None if re.fullmatch(r"[^\s,\"'$`\\]+", str(v)) else "must be the server's model name")},
     "claude": {"enabled": _flag, "program": lambda v: None if isinstance(v, str) and re.fullmatch(r"[A-Za-z0-9._/~-]+", v) else "must be a program name or path", "show_sessions": _flag},
     "search": {"searxng_url": _maybe(_url("https?"))},
@@ -251,7 +253,7 @@ def environment(cfg):
     bark = dog["enabled"] and dog["bark_alerts"]
     note = local_model.read_note(CONF) if builtin_model(cfg) else {}
     env = {
-        "ECHO_ROOT": ROOT, "ECHO_DATA_DIR": data, "ECHO_ENV_FILE": CONF / "secrets.env", "ECHO_UID": os.getuid(), "ECHO_GID": os.getgid(), "ECHO_TIMEZONE": h["timezone"], "ECHO_TZ": h["timezone"], "ECHO_AGENDA_TZ": h["timezone"], "ECHO_WAKE_CONTAINER": "echo-assistant-openwakeword-1", "ECHO_WAKE_MODEL": a["wake_model"],
+        "ECHO_ROOT": ROOT, "ECHO_DATA_DIR": data, "ECHO_ENV_FILE": CONF / "secrets.env", "ECHO_UID": os.getuid(), "ECHO_GID": os.getgid(), "ECHO_TIMEZONE": h["timezone"], "ECHO_TZ": h["timezone"], "ECHO_AGENDA_TZ": h["timezone"], "ECHO_WAKE_CONTAINER": "echo-assistant-openwakeword-1", "ECHO_WAKE_NAMES": WAKE_WORDS[a["wake_word"]], "ECHO_WAKE_MODEL": a["wake_model"] if a["wake_word"] == "hey jarvis" else "own",
         "PATH": f"{Path.home()}/.local/bin:/usr/local/bin:/usr/bin:/bin",
         "ECHO_HOST_IP": h["lan_ip"], "ECHO_LAN_BROADCAST": str(ipaddress.ip_network(h["lan_ip"] + "/24", strict=False).broadcast_address),
         "ECHO_IP": e["ip"], "ECHO_SERIAL_USB": e["usb_serial"], "ECHO_SERIAL_WIFI": e["ip"] + ":5555", "ECHO_SERIAL": e["ip"] + ":5555",
