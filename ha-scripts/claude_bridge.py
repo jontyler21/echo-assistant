@@ -6,7 +6,6 @@ import fcntl
 import json
 import os
 import struct
-import subprocess
 import time
 from aiohttp import web
 
@@ -43,6 +42,42 @@ VOICE_SYSTEM_PROMPT = os.environ.get(
     "English, one to three short sentences, no markdown, no lists, no code.")
 
 routes = web.RouteTableDef()
+
+
+# ── Long polls ──
+# The pages and the listener ask with ?since=<seq>&wait=<s>: the answer comes as soon as something has changed since that number, or after
+# `wait` seconds.
+LONG_POLL_MAX_S = 25.0
+
+
+class Change:
+    """Wakes every long poll that waits for the next change of one thing."""
+
+    def __init__(self):
+        self._next = asyncio.Event()
+
+    def notify(self):
+        self._next.set()
+        self._next = asyncio.Event()
+
+    async def wait(self, seconds):
+        try:
+            await asyncio.wait_for(self._next.wait(), seconds)
+        except asyncio.TimeoutError:
+            pass
+
+
+def _since_and_wait(request):
+    """The two numbers of a long poll. Unusable ones mean: answer now."""
+    try:
+        return int(request.query.get("since", "-1")), min(max(float(request.query.get("wait", "0")), 0.0), LONG_POLL_MAX_S)
+    except ValueError:
+        return -1, 0.0
+
+
+def _fresh_json(data):
+    """A JSON answer that no browser keeps."""
+    return web.json_response(data, headers={"Cache-Control": "no-store"})
 
 
 SESSIONS_ON = os.environ.get("BRIDGE_SESSIONS", "on").lower() not in ("off", "0", "false", "no")   # names and states of your Claude Code sessions
@@ -256,7 +291,7 @@ VOICE_STATES = ("idle", "wake", "listening", "thinking", "speaking", "error")
 VOICE_ALIVE_S = 45      # listener heartbeats every 15 s
 VOICE_STALE_S = 200     # a non-idle state this old is treated as idle (listener died)
 _voice = {"state": "idle", "text": "", "hint": "", "level": 0.0, "seq": 0, "ts": 0.0, "beat": 0.0}
-_voice_changed = None
+_voice_changed = Change()
 
 
 try:
@@ -270,7 +305,7 @@ _attn = {}      # session name -> 'ask' | 'question' | 'approval' for sessions w
 async def _attention_loop():
     """Every few seconds, note which Claude sessions are waiting for a human answer, and wake
     the dashboards' long poll when that set changes. Only names and reasons leave this loop."""
-    global _voice_changed, _attn
+    global _attn
     if _attention_mod is None or not SESSIONS_ON:
         return
     loop = asyncio.get_running_loop()
@@ -280,9 +315,7 @@ async def _attention_loop():
             found = _attn if sessions is None else await loop.run_in_executor(None, _attention_mod.scan, sessions)
             if found != _attn:
                 _attn = found
-                if _voice_changed is not None:
-                    _voice_changed.set()
-                _voice_changed = asyncio.Event()
+                _voice_changed.notify()
         except Exception:
             pass
         await asyncio.sleep(ATTENTION_EVERY_S)
@@ -297,11 +330,10 @@ try:
     _np = _np_mod.NowPlaying()
 except Exception:
     _np_mod = _np = None
-_np_changed = None
+_np_changed = Change()
 
 
 async def _now_playing_loop():
-    global _np_changed
     if _np is None:
         return
     loop = asyncio.get_running_loop()
@@ -309,9 +341,7 @@ async def _now_playing_loop():
         try:
             changed = await asyncio.wait_for(loop.run_in_executor(None, _np.poll_once), 30)
             if changed:
-                if _np_changed is not None:
-                    _np_changed.set()
-                _np_changed = asyncio.Event()
+                _np_changed.notify()
         except Exception:
             pass
         await asyncio.sleep(_np.interval())
@@ -319,24 +349,12 @@ async def _now_playing_loop():
 
 @routes.get("/api/now_playing")
 async def get_now_playing(request):
-    global _np_changed
     if _np is None:
         return web.json_response({"state": "idle", "seq": 0, "error": "unavailable"})
-    try:
-        since = int(request.query.get("since", "-1"))
-        wait = min(max(float(request.query.get("wait", "0")), 0.0), 25.0)
-    except ValueError:
-        since, wait = -1, 0.0
+    since, wait = _since_and_wait(request)
     if wait and since == _np.seq:
-        if _np_changed is None:
-            _np_changed = asyncio.Event()
-        try:
-            await asyncio.wait_for(_np_changed.wait(), wait)
-        except asyncio.TimeoutError:
-            pass
-    resp = web.json_response(_np.public())
-    resp.headers["Cache-Control"] = "no-store"
-    return resp
+        await _np_changed.wait(wait)
+    return _fresh_json(_np.public())
 
 
 @routes.get("/api/now_playing/art")
@@ -361,26 +379,13 @@ def _voice_view():
 
 @routes.get("/api/voice_state")
 async def get_voice_state(request):
-    global _voice_changed
-    try:
-        since = int(request.query.get("since", "-1"))
-        wait = min(max(float(request.query.get("wait", "0")), 0.0), 25.0)
-    except ValueError:
-        since, wait = -1, 0.0
+    since, wait = _since_and_wait(request)
     if wait and since == _voice["seq"]:
-        if _voice_changed is None:
-            _voice_changed = asyncio.Event()
-        try:
-            await asyncio.wait_for(_voice_changed.wait(), wait)
-        except asyncio.TimeoutError:
-            pass
-    resp = web.json_response(_voice_view())
-    resp.headers["Cache-Control"] = "no-store"
-    return resp
+        await _voice_changed.wait(wait)
+    return _fresh_json(_voice_view())
 
 
 async def post_voice_state(request):
-    global _voice_changed
     try:
         body = await request.json()
     except (json.JSONDecodeError, UnicodeDecodeError):
@@ -410,9 +415,7 @@ async def post_voice_state(request):
             pass
     _voice["seq"] += 1
     _voice["ts"] = now
-    if _voice_changed is not None:
-        _voice_changed.set()
-    _voice_changed = asyncio.Event()
+    _voice_changed.notify()
     return web.json_response({"ok": True, "seq": _voice["seq"]})
 
 
@@ -425,40 +428,27 @@ async def post_voice_state(request):
 TAP_MIN_GAP_S = 1.0         # taps closer together than this count once (double taps)
 TAP_POLL_ALIVE_S = 60       # the listener polls every <= 20 s
 _tap = {"seq": 0, "ts": 0.0, "boot": round(time.time(), 3), "polled": 0.0}
-_tap_changed = None
+_tap_changed = Change()
 
 
 @routes.post("/api/voice_tap")
 async def post_voice_tap(request):
-    global _tap_changed
     now = time.time()
     listening = now - _tap["polled"] < TAP_POLL_ALIVE_S
     if now - _tap["ts"] < TAP_MIN_GAP_S:
         return web.json_response({"ok": True, "seq": _tap["seq"], "dup": True, "listener": listening})
     _tap["seq"] += 1
     _tap["ts"] = now
-    if _tap_changed is not None:
-        _tap_changed.set()
-    _tap_changed = asyncio.Event()
+    _tap_changed.notify()
     return web.json_response({"ok": True, "seq": _tap["seq"], "listener": listening})
 
 
 async def get_voice_tap(request):
     """Local port only (registered in _serve): the listener's long poll of the tap count."""
-    global _tap_changed
-    try:
-        since = int(request.query.get("since", "-1"))
-        wait = min(max(float(request.query.get("wait", "0")), 0.0), 25.0)
-    except ValueError:
-        since, wait = -1, 0.0
+    since, wait = _since_and_wait(request)
     _tap["polled"] = time.time()
     if wait and since == _tap["seq"]:
-        if _tap_changed is None:
-            _tap_changed = asyncio.Event()
-        try:
-            await asyncio.wait_for(_tap_changed.wait(), wait)
-        except asyncio.TimeoutError:
-            pass
+        await _tap_changed.wait(wait)
     now = time.time()
     _tap["polled"] = now
     return web.json_response({"seq": _tap["seq"], "ts": _tap["ts"], "boot": _tap["boot"], "now": now})
@@ -480,37 +470,24 @@ KITCHEN_ALIVE_S = 75            # the listener posts at least every 30 s while i
 KITCHEN_CMDS = frozenset({"next", "back", "repeat", "ingredients", "ack", "start"})
 KCMD_MIN_GAP_S = 0.6            # the same button twice this fast counts once
 _kitchen = {"seq": 0, "state": {"on": False}, "ts": 0.0, "beat": 0.0}
-_kitchen_changed = None
+_kitchen_changed = Change()
 _kcmd = {"seq": 0, "boot": round(time.time(), 3), "items": [], "polled": 0.0, "last": ("", 0.0)}
-_kcmd_changed = None
+_kcmd_changed = Change()
 
 
 @routes.get("/api/kitchen")
 async def get_kitchen(request):
-    global _kitchen_changed
-    try:
-        since = int(request.query.get("since", "-1"))
-        wait = min(max(float(request.query.get("wait", "0")), 0.0), 25.0)
-    except ValueError:
-        since, wait = -1, 0.0
+    since, wait = _since_and_wait(request)
     if wait and since == _kitchen["seq"]:
-        if _kitchen_changed is None:
-            _kitchen_changed = asyncio.Event()
-        try:
-            await asyncio.wait_for(_kitchen_changed.wait(), wait)
-        except asyncio.TimeoutError:
-            pass
+        await _kitchen_changed.wait(wait)
     now = time.time()
-    resp = web.json_response({"seq": _kitchen["seq"], "state": _kitchen["state"], "now": now,
-                              "alive": now - _kitchen["beat"] < KITCHEN_ALIVE_S,
-                              "buttons": now - _kcmd["polled"] < TAP_POLL_ALIVE_S})
-    resp.headers["Cache-Control"] = "no-store"
-    return resp
+    return _fresh_json({"seq": _kitchen["seq"], "state": _kitchen["state"], "now": now,
+                        "alive": now - _kitchen["beat"] < KITCHEN_ALIVE_S,
+                        "buttons": now - _kcmd["polled"] < TAP_POLL_ALIVE_S})
 
 
 async def post_kitchen(request):
     """Local port only (registered in _serve): the listener's cooking state, or {"heartbeat": true}."""
-    global _kitchen_changed
     raw = await request.read()
     if len(raw) > KITCHEN_MAX_BYTES:
         return web.json_response({"error": "too big"}, status=413)
@@ -526,15 +503,12 @@ async def post_kitchen(request):
         _kitchen["state"] = st
         _kitchen["seq"] += 1
         _kitchen["ts"] = time.time()
-        if _kitchen_changed is not None:
-            _kitchen_changed.set()
-        _kitchen_changed = asyncio.Event()
+        _kitchen_changed.notify()
     return web.json_response({"ok": True, "seq": _kitchen["seq"]})
 
 
 @routes.post("/api/kitchen_cmd")
 async def post_kitchen_cmd(request):
-    global _kcmd_changed
     try:
         body = await request.json()
     except (ValueError, UnicodeDecodeError):
@@ -549,28 +523,16 @@ async def post_kitchen_cmd(request):
     _kcmd["last"] = (cmd, now)
     _kcmd["seq"] += 1
     _kcmd["items"] = (_kcmd["items"] + [{"seq": _kcmd["seq"], "cmd": cmd, "ts": now}])[-16:]
-    if _kcmd_changed is not None:
-        _kcmd_changed.set()
-    _kcmd_changed = asyncio.Event()
+    _kcmd_changed.notify()
     return web.json_response({"ok": True, "seq": _kcmd["seq"], "listener": listening})
 
 
 async def get_kitchen_cmd(request):
     """Local port only: the listener's long poll of the touch-bar commands after `since`."""
-    global _kcmd_changed
-    try:
-        since = int(request.query.get("since", "-1"))
-        wait = min(max(float(request.query.get("wait", "0")), 0.0), 25.0)
-    except ValueError:
-        since, wait = -1, 0.0
+    since, wait = _since_and_wait(request)
     _kcmd["polled"] = time.time()
     if wait and since == _kcmd["seq"]:
-        if _kcmd_changed is None:
-            _kcmd_changed = asyncio.Event()
-        try:
-            await asyncio.wait_for(_kcmd_changed.wait(), wait)
-        except asyncio.TimeoutError:
-            pass
+        await _kcmd_changed.wait(wait)
     now = time.time()
     _kcmd["polled"] = now
     return web.json_response({"seq": _kcmd["seq"], "boot": _kcmd["boot"], "now": now,
@@ -771,7 +733,6 @@ async def wyoming_synthesize(text: str) -> bytes:
     try:
         await _wy_send(writer, "synthesize", {"text": text})
 
-        wav_header = None
         pcm_chunks = []
         rate = 22050
         width = 2
@@ -861,9 +822,7 @@ async def get_notes(request):
         notes = _read_notes()
     except (OSError, ValueError):
         return web.json_response({"error": "notes unreadable"}, status=500)
-    resp = web.json_response({"notes": notes})
-    resp.headers["Cache-Control"] = "no-store"
-    return resp
+    return _fresh_json({"notes": notes})
 
 
 @routes.post("/api/notes_done")
