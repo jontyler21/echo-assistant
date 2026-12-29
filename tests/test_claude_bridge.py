@@ -11,6 +11,7 @@ import sys
 import tempfile
 import time
 import unittest
+from unittest import mock
 
 from aiohttp.test_utils import TestClient, TestServer
 
@@ -52,9 +53,16 @@ for k in list(os.environ):
 os.environ.update(CLAUDE_BIN=FAKE, BRIDGE_EMPTY_DIR=os.path.join(D, "empty"), HOME=D, ECHO_NOTES_FILE=os.path.join(D, "notes.json"),
                   CLAUDE_CODE_SOMETHING="x", ANTHROPIC_BASE_URL="http://x.invalid", MCP_THING="y")
 sys.path.insert(0, os.path.dirname(SRC))
-spec = importlib.util.spec_from_file_location("claude_bridge_under_test", SRC)
-B = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(B)
+
+
+def load_bridge():
+    spec = importlib.util.spec_from_file_location("claude_bridge_under_test", SRC)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+B = load_bridge()
 
 
 def mode(m):
@@ -231,6 +239,94 @@ class HungClaude(unittest.IsolatedAsyncioTestCase):
     async def test_no_program(self):
         B.CLAUDE_BIN = os.path.join(D, "not-there")
         self.assertEqual(await self.ask(), (200, []))
+
+
+class LongPolls(unittest.IsolatedAsyncioTestCase):
+    """The pages and the listener ask "anything new since <seq>?": the answer waits for a change, for at most `wait` seconds."""
+
+    async def asyncSetUp(self):
+        mode("ok")
+        self.B = B = load_bridge()         # its own copy: the bridge serves one event loop, and every test here has a new one
+        self.pages = TestClient(TestServer(B.create_app()))
+        local = B.web.Application()
+        local.router.add_post("/api/voice_state", B.post_voice_state)
+        local.router.add_get("/api/voice_tap", B.get_voice_tap)
+        local.router.add_post("/api/kitchen", B.post_kitchen)
+        local.router.add_get("/api/kitchen_cmd", B.get_kitchen_cmd)
+        self.local = TestClient(TestServer(local))
+        for c in (self.pages, self.local):
+            await c.start_server()
+            self.addAsyncCleanup(c.close)
+
+    async def get(self, client, path, **query):
+        r = await client.get(path, params=query)
+        self.assertEqual(r.status, 200)
+        return r, await r.json()
+
+    async def wakes(self, client, path, change, polls=2):
+        """Every waiting poll of `path` is answered as soon as `change` happens. -> one of the answers"""
+        _, before = await self.get(client, path)
+        waiting = [asyncio.ensure_future(self.get(client, path, since=before["seq"], wait="20")) for _ in range(polls)]
+        await asyncio.sleep(0.2)
+        self.assertFalse(any(w.done() for w in waiting), path)
+        await change()
+        answers = await asyncio.wait_for(asyncio.gather(*waiting), 5)
+        return answers[0][1]
+
+    async def test_voice_state(self):
+        for state in ("wake", "idle"):          # twice: the second change must wake a new wait, not find the first one's signal
+            got = await self.wakes(self.pages, "/api/voice_state", lambda: self.local.post("/api/voice_state", json={"state": state}))
+            self.assertEqual(got["state"], state)
+
+    async def test_voice_state_attention(self):
+        async def change():
+            loop = asyncio.ensure_future(self.B._attention_loop())
+            await asyncio.sleep(0.5)
+            loop.cancel()
+        with mock.patch.multiple(self.B, SESSIONS_ON=True, _attn={}, _attention_mod=mock.Mock(scan=lambda sessions: {s["name"]: "ask" for s in sessions})):
+            got = await self.wakes(self.pages, "/api/voice_state", change)
+        self.assertEqual(got["attention"], ["one"])
+
+    async def test_now_playing(self):
+        def next_track():
+            self.B._np.seq += 1
+            self.B._np.view = dict(self.B._np.view, title=f"Track {self.B._np.seq}")
+            return True
+
+        async def change():
+            loop = asyncio.ensure_future(self.B._now_playing_loop())
+            await asyncio.sleep(0.2)
+            loop.cancel()
+        with mock.patch.object(self.B._np, "poll_once", next_track):
+            for _ in range(2):
+                got = await self.wakes(self.pages, "/api/now_playing", change)
+                self.assertEqual(got["title"], f"Track {got['seq']}")
+
+    async def test_kitchen_and_its_buttons(self):
+        got = await self.wakes(self.pages, "/api/kitchen", lambda: self.local.post("/api/kitchen", json={"state": {"on": True, "step": 3}}))
+        self.assertEqual(got["state"], {"on": True, "step": 3})
+        for cmd in ("next", "back"):
+            got = await self.wakes(self.local, "/api/kitchen_cmd", lambda: self.pages.post("/api/kitchen_cmd", json={"cmd": cmd}))
+            self.assertEqual([c["cmd"] for c in got["cmds"]], [cmd])
+
+    async def test_tap(self):
+        got = await self.wakes(self.local, "/api/voice_tap", lambda: self.pages.post("/api/voice_tap", json={}))
+        self.assertEqual(got["seq"], self.B._tap["seq"])
+
+    async def test_answers_without_a_change(self):
+        for client, path in ((self.pages, "/api/voice_state"), (self.pages, "/api/now_playing"), (self.pages, "/api/kitchen"),
+                             (self.local, "/api/voice_tap"), (self.local, "/api/kitchen_cmd")):
+            r, now = await self.get(client, path)
+            self.assertEqual(r.headers.get("Cache-Control"), "no-store" if client is self.pages else None, path)
+            seq = str(now["seq"])
+            for query, least, most in (({"since": seq, "wait": "0.3"}, 0.3, 5), ({"since": seq, "wait": "-5"}, 0, 5), ({"since": seq}, 0, 5),
+                                       ({"since": "999", "wait": "20"}, 0, 5), ({"since": "x", "wait": "20"}, 0, 5),
+                                       ({"since": seq, "wait": "x"}, 0, 5)):
+                t0 = time.monotonic()
+                _, again = await self.get(client, path, **query)
+                took = time.monotonic() - t0
+                self.assertEqual(again["seq"], now["seq"], (path, query))
+                self.assertTrue(least <= took < most, (path, query, took))
 
 
 if __name__ == "__main__":
