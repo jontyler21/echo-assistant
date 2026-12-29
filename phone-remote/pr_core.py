@@ -147,6 +147,14 @@ def host_ok(host: str | None, allowed_hosts) -> bool:
     return bool(host) and host.lower() in allowed_hosts
 
 
+def accepts_gzip(accept_encoding: str | None) -> bool:
+    for part in (accept_encoding or "").split(","):
+        name, _, weight = part.partition(";")
+        if name.strip().lower() == "gzip":
+            return not re.fullmatch(r"q=0(\.0*)?", weight.strip())      # q=0 is how a client refuses it
+    return False
+
+
 def post_ok(method: str, origin: str | None, csrf: str | None, fetch_site: str | None, allowed_origins) -> bool:
     """A state-changing request needs: an allowed Origin, our custom header (cross-site pages
     cannot send it without a CORS preflight, which we never grant) and no cross-site fetch."""
