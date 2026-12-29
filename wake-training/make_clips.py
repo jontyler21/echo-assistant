@@ -5,7 +5,7 @@ Only that model is used, because it was trained from scratch on LibriTTS (CC BY 
 wake word recipes included, were fine-tuned from voices whose recordings may not be used commercially (see README.md).
 
   make_clips.py --voice en-us-libritts-high.onnx --phrase hey_jarvis --out clips/hey_jarvis [--jobs 4] [--speakers 904]
-                [--speech-from clips/other_phrase]    take the ordinary sentences from there: they are the same for every phrase, and slow to make
+                [--reuse clips/other_phrase ...]    take recordings of the same words by the same voice from there: making them is slow
 """
 import argparse
 import json
@@ -19,7 +19,7 @@ import numpy as np
 import phrases
 
 RATE = 16000
-PER_VOICE = {"wake": 10, "near": 7, "speech": 3}
+SPEECH_TAKES = 3
 _session = _config = _phonemizer = _phrase = None
 
 
@@ -62,22 +62,37 @@ def _ipa(text: str) -> str:
 
 def _speak(job):
     from scipy.signal import resample_poly
-    sid, out, speech_from = job
+    sid, out, reuse = job
     path = Path(out) / f"{sid:04d}.npz"
     if path.exists():
         return 0
     rng = np.random.default_rng(1000 + sid)
-    items = [("wake", _phrase.text, pick(rng, _phrase.ipa).replace(" ", pick(rng, phrases.WAKE_JOIN), 1) + pick(rng, phrases.WAKE_END))
-             for _ in range(PER_VOICE["wake"])]
-    clips = {}
-    shared = Path(speech_from) / f"{sid:04d}.npz" if speech_from else None
-    if shared and shared.exists():
-        with np.load(shared) as z:
-            clips = {k: z[k] for k in z.files if k.startswith("speech|")}
-    for kind, texts in (("near", _phrase.near), ("speech", [] if clips else phrases.SPEECH)):
-        if not texts:
-            continue
-        items += [(kind, t, _ipa(t) + ".") for t in rng.choice(texts, PER_VOICE[kind], replace=False)]
+    made = {}                                          # (kind, words) -> recordings that another phrase already has
+    for folder in reuse:
+        if (old := Path(folder) / f"{sid:04d}.npz").exists():
+            with np.load(old) as z:
+                for k in z.files:
+                    kind, _, text = k.split("|", 2)
+                    made.setdefault((kind, text.lower()), []).append(z[k])
+    items = []
+    for _ in range(_phrase.takes[0]):
+        opening = pick(rng, _phrase.openings) if _phrase.openings else ""
+        ipa = pick(rng, _phrase.ipa)
+        ipa = _ipa(opening) + pick(rng, phrases.WAKE_JOIN) + ipa if opening else ipa.replace(" ", pick(rng, phrases.WAKE_JOIN), 1)
+        items.append(("wake", f"{opening} {_phrase.text}".strip(), ipa + pick(rng, phrases.WAKE_END)))
+    near = [str(t) for t in rng.permutation(sorted(set(_phrase.near)))]
+    near = sorted(near, key=lambda t: ("near", t) not in made)[:_phrase.takes[1]]
+    if _phrase.openings:
+        near = [f"{pick(rng, _phrase.openings)} {t}".strip() if n % 2 else t for n, t in enumerate(near)]
+    speech = sorted(map(str, rng.permutation(phrases.SPEECH)), key=lambda t: ("speech", t.lower()) not in made)[:SPEECH_TAKES]
+    items += [("near", t, _ipa(t) + ".") for t in near] + [("speech", t, _ipa(t) + ".") for t in speech]
+    clips, new = {}, []
+    for kind, text, ipa in items:
+        if old := made.get((kind, text.lower())):
+            clips[f"{kind}|old{len(clips)}|{text}"] = old.pop()
+        else:
+            new.append((kind, text, ipa))
+    items = new
     rate, table = _config["audio"]["sample_rate"], _config["phoneme_id_map"]
     g = math.gcd(RATE, rate)
     for start in range(0, len(items), 5):              # small batches of one voice; each batch has its own speed and liveliness
@@ -108,14 +123,14 @@ def main():
     ap.add_argument("--voice", required=True)
     ap.add_argument("--phrase", required=True, choices=phrases.PHRASES)
     ap.add_argument("--out", required=True)
-    ap.add_argument("--speech-from")
+    ap.add_argument("--reuse", action="append", default=[])
     ap.add_argument("--jobs", type=int, default=os.cpu_count())
     ap.add_argument("--speakers", type=int, default=904)
     a = ap.parse_args()
     Path(a.out).mkdir(parents=True, exist_ok=True)
     total = 0
     with mp.get_context("spawn").Pool(a.jobs, _start, (a.voice, a.phrase)) as pool:
-        for n, made in enumerate(pool.imap_unordered(_speak, [(s, a.out, a.speech_from) for s in range(a.speakers)]), 1):
+        for n, made in enumerate(pool.imap_unordered(_speak, [(s, a.out, a.reuse) for s in range(a.speakers)]), 1):
             total += made
             if n % 50 == 0 or n == a.speakers:
                 print(f"{n}/{a.speakers} voices, {total} new clips", flush=True)

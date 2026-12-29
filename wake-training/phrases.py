@@ -15,6 +15,8 @@ class Phrase:
     near: list            # must stay silent on these
     unseen: list          # the same, but only for the test: the model never learns them
     seconds: tuple        # shortest and longest good recording; outside it the voice stumbled
+    openings: tuple = ()  # what people say in front of it: (text, weight). Empty text: nothing. Half of the near phrases get one too
+    takes: tuple = (10, 7)       # recordings of the phrase and of near phrases, per voice
 
 
 def split(lines: str) -> list:
@@ -71,10 +73,17 @@ nocturnal|a nocturnal animal|nautical|nautilus|narcotic|nectar|night key|nook|kn
 locked it|blocked it|rocked it|docked it|stocked it|cocktail|tactic|nostalgic|a naughty boy|do you notice|I noticed it|on notice|not key
 alexa|okay google|hey siri|hey google|computer|hey not he|okay naughty|hey naughty|gnocchi|nokia|nikki|donkey|monkey|nutty|natty|ninety""")
 
+# "Hey Nocti", "Listen, Nocti": the model should wake to the name whatever is said in front of it. "Oh" and "wake up" are left out on purpose, so that
+# the test shows how it does with an opening it never heard.
+OPENINGS = (("", 16), ("hey", 8), ("okay", 8), ("hi", 4), ("listen", 4), ("hello", 3), ("yo", 2), ("alright", 2), ("excuse me", 2), ("good morning", 2),
+            ("good night", 1), ("good evening", 1), ("hey there", 1), ("so", 1), ("and", 1), ("now", 1), ("please", 1), ("thanks", 1), ("come on", 1),
+            ("tell me", 1), ("ask", 1))
+TEST_OPENINGS = ["Hey", "Hi", "Hello", "Yo", "Listen", "Alright", "Excuse me", "Good morning", "Wake up", "Oh"]
+
 PHRASES = {
     "hey_jarvis": Phrase("Hey Jarvis", HEY_JARVIS_IPA, HEY_JARVIS_NEAR, [], (0.35, 1.6)),
     "okay_nocti": Phrase("Okay Nocti", OKAY_NOCTI_IPA, OKAY_NOCTI_NEAR, split("""okay knock three times|okay novelty|okay lobster|okay noxious|okay locked in
 okay nugget|okay actually|okay knocking|okay not easy|okay nutty|okay hot tea|okay talk to me|okay mocktail|okay naptime|okay in october"""), (0.35, 1.6)),
     "nocti": Phrase("Nocti", NOCTI_IPA, NOCTI_NEAR, split("""novelty|noxious|lobster|knocking|nugget|not easily|knock three times|naughtily|locked in|talk to me|I was not telling you
-mocktail|he noticed me|not teasing|nor he|notify|not key lime|the clock ticks|an occupied room"""), (0.2, 1.0)),
+mocktail|he noticed me|not teasing|nor he|notify|not key lime|the clock ticks|an occupied room"""), (0.2, 1.9), OPENINGS, (16, 12)),
 }

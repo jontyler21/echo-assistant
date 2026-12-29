@@ -41,6 +41,15 @@ class Clips(unittest.TestCase):
         for name, phrase in phrases.PHRASES.items():
             self.assertFalse(set(phrase.unseen) & set(phrase.near + phrases.SPEECH), name)
 
+    def test_the_openings(self):
+        for name, phrase in phrases.PHRASES.items():
+            said = [text for text, _ in phrase.openings]
+            self.assertEqual(len(set(said)), len(said), name)
+            self.assertTrue(all(weight > 0 for _, weight in phrase.openings), name)
+            self.assertLessEqual(phrase.takes[1], len(set(phrase.near)), name)
+        learned = {text for text, _ in phrases.PHRASES["nocti"].openings}
+        self.assertEqual({o.lower() for o in phrases.TEST_OPENINGS} - learned, {"oh", "wake up"})       # two that training never has
+
     def test_every_phrase_can_be_spoken(self):
         for name, phrase in phrases.PHRASES.items():
             self.assertTrue(phrase.ipa and all(weight > 0 for _, weight in phrase.ipa), name)

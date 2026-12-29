@@ -25,7 +25,7 @@ climate = []                     # such as [{ entity = "climate.hall", label = "
 
 [assistant]
 spoken_ack = "Yes?"              # said after the wake word; empty = silent
-wake_word = "hey jarvis"         # still experimental: "okay nocti", "nocti", or "okay nocti or nocti" (it answers to both): see wake-training/README.md
+wake_word = "hey jarvis"         # still experimental: "nocti" (alone, or behind "hey", "okay", "listen" and the like) or only "okay nocti": see wake-training/README.md
 wake_model = "builtin"           # for "hey jarvis" only: "own" = this project's own model for it, still experimental too
 conversation = true              # keep the microphone open after a reply, so follow-ups need no wake word
 followup_seconds = 8

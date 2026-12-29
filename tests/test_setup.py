@@ -171,7 +171,7 @@ class Install(Base):
         self.assertEqual(env(""), ("hey_jarvis", "builtin"), "the default must stay as it was")
         self.assertEqual(env('wake_model = "own"'), ("hey_jarvis", "own"))
         self.assertEqual(env('wake_word = "okay nocti"'), ("okay_nocti", "own"), "the image has no model for it")
-        self.assertEqual(env('wake_word = "okay nocti or nocti"'), ("okay_nocti,nocti", "own"))
+        self.assertEqual(env('wake_word = "nocti"'), ("nocti", "own"))
         for wrong in ('"nokti"', '["nocti"]', "3"):
             self.settings(GOOD.format(d=self.d) + f"[assistant]\nwake_word = {wrong}\n")
             self.assertEqual([b for b in self.m.load()[1] if "wake_word must be one of" in b][1:], [], wrong)

@@ -7,15 +7,15 @@ commercially (CC BY-NC-SA 4.0). This folder trains others from material without 
 |---|---|
 | "Hey Jarvis" | `hey_jarvis.tflite` |
 | "Okay Nocti" (NOK-tee) | `okay_nocti.tflite` |
-| "Nocti", without a word in front | `nocti.tflite` |
+| "Nocti", alone or behind any opening: "Hey Nocti", "Listen, Nocti", "Good morning, Nocti" | `nocti.tflite` |
 
 **They are experimental and switched off.** They were tested with synthetic voices and in simulated rooms, "Hey Jarvis" also with recordings of real people
 saying "Jarvis". No person has tried them in front of an Echo.
 
 ## Try one
 
-1. In `~/.config/echo-assistant/settings.toml`, under `[assistant]`, set `wake_word = "okay nocti"`, `"nocti"`, or `"okay nocti or nocti"` to have it answer to
-   both. For our own model of "Hey Jarvis", set `wake_model = "own"` instead.
+1. In `~/.config/echo-assistant/settings.toml`, under `[assistant]`, set `wake_word = "nocti"`, or `"okay nocti"` to have it answer to that phrase
+   only. For our own model of "Hey Jarvis", set `wake_model = "own"` instead.
 2. Run `python3 setup/echo_setup.py install`, then the "containers" command it prints.
 3. Say it from the places you normally use, with the television on and off. To go back, set `wake_word = "hey jarvis"` and `wake_model = "builtin"`, and repeat step 2.
 
@@ -28,24 +28,41 @@ The assistant checks each wake: it writes down the last 1.6 seconds with its spe
 
 Each cell is what the model alone gives / what is left after the check.
 
-| | "Hey Jarvis", current model | "Hey Jarvis", our model | "Okay Nocti" | "Nocti" |
+| You say | Setting | Quiet | Some noise | Noisy room |
 |---|---|---|---|---|
-| Heard, said alone, quiet | 99 / 98 % | 99 / 98 % | 100 / 100 % | 93 / 91 % |
-| Heard, said alone, some noise | 93 / 83 % | 93 / 79 % | 96 / 86 % | 84 / 65 % |
-| Heard, said alone, noisy room | 63 / 41 % | 75 / 49 % | 80 / 65 % | 60 / 45 % |
-| Heard, with a command in the same breath, quiet | 100 / 96 % | 100 / 96 % | 100 / 100 % | 75 / 71 % |
-| Heard, with a command in the same breath, some noise | 93 / 75 % | 93 / 61 % | 100 / 100 % | 71 / 54 % |
-| Heard, with a command in the same breath, noisy room | 79 / 50 % | 82 / 43 % | 82 / 75 % | 43 / 32 % |
-| Woken by mistake in 15.7 hours of speech, music and noise | 16 / 0 | 19 / 1 | 13 / 0 | 8 / 1 |
+| "Hey Jarvis" | current model | 99 / 98 % | 93 / 83 % | 63 / 41 % |
+| "Hey Jarvis" | our model | 99 / 98 % | 93 / 79 % | 75 / 49 % |
+| "Okay Nocti" | `okay nocti` | 100 / 100 % | 96 / 86 % | 80 / 65 % |
+| "Okay Nocti" | `nocti` | 100 / 100 % | 97 / 88 % | 71 / 62 % |
+| "Listen Nocti" | `nocti` | 100 / 100 % | 100 / 86 % | 75 / 52 % |
+| "Hello Nocti" | `nocti` | 100 / 100 % | 95 / 89 % | 71 / 48 % |
+| "Alright Nocti" | `nocti` | 100 / 98 % | 98 / 86 % | 73 / 54 % |
+| "Excuse me Nocti" | `nocti` | 100 / 98 % | 89 / 84 % | 68 / 48 % |
+| "Good morning Nocti" | `nocti` | 100 / 95 % | 93 / 79 % | 77 / 62 % |
+| "Wake up Nocti" | `nocti` | 100 / 98 % | 80 / 68 % | 55 / 46 % |
+| "Hi Nocti" | `nocti` | 100 / 96 % | 91 / 70 % | 73 / 38 % |
+| "Hey Nocti" | `nocti` | 98 / 98 % | 93 / 62 % | 73 / 39 % |
+| "Yo Nocti" | `nocti` | 100 / 100 % | 96 / 64 % | 64 / 27 % |
+| "Oh Nocti" | `nocti` | 100 / 73 % | 93 / 30 % | 64 / 14 % |
+| "Nocti" | `nocti` | 95 / 92 % | 85 / 66 % | 59 / 41 % |
 
-Both Nocti models together woke by mistake 20 times, 1 after the check.
+| ... and a command in the same breath | Setting | Quiet | Some noise | Noisy room |
+|---|---|---|---|---|
+| "Hey Jarvis" | current model | 100 / 96 % | 93 / 75 % | 79 / 50 % |
+| "Okay Nocti" | `okay nocti` | 100 / 100 % | 100 / 100 % | 82 / 75 % |
+| "Okay Nocti" | `nocti` | 100 / 100 % | 96 / 96 % | 71 / 68 % |
+| "Nocti" | `nocti` | 86 / 79 % | 71 / 54 % | 39 / 29 % |
 
-- **"Okay Nocti" is the better of the two.** Speech recognition does not know the name and writes "naughty", "not tea" or "nothing" for it; behind "okay" those can
-  still be recognised, alone often not.
-- **Its weak side: "okay" with another word that begins like "Nocti"**, such as "okay, knocking" or "okay, not easy". Of such phrases that training did not contain, 16 to 27 % still pass the check; of those it did, 4 to 12 %. For plain "Nocti" the first is 0 to 5 %.
-- Both together answer to either phrase. In the wake word container that costs no measurable extra processor time: 180 seconds of sound took 20 to 22 seconds of one
-  processor core with one model and 21 with two.
-- What counts as "Nocti" in a transcript is in `echo-listener/echo_wakename.py`. The list began with 120 clips of the training voices, and was widened after looking at what
+Woken by mistake in 15.7 hours of speech, music and noise: "Hey Jarvis" 16 / 0 (current model) and 19 / 1 (ours), `okay nocti` 13 / 0, `nocti` 38 / 1.
+
+- **`nocti` takes the name with whatever is said in front of it**: it learned twenty openings and the name alone. "Wake up" and "oh" were kept out of training, to see
+  what an unknown opening does: the model hears them, but "oh, not ..." and "oh no" are too common in ordinary talk for the check to accept.
+- **An opening helps, "okay" most.** Alone, or behind a short "hey", "hi" or "yo", speech recognition more often writes something that no longer looks like the name.
+- **Its weak side: words that begin like "Nocti"**, most of all behind "okay": "okay, knocking", "okay, not easy". Of phrases that training did not contain, these still
+  pass the check: behind "okay" 10 to 27 % (setting `okay nocti`: 16 to 27 %), behind other openings 4 to 12 %, alone 0 to 5 %.
+- `nocti` was trained to be more sensitive than the others (`--per-hour 2`), because the check stops nearly all of its false wakes. Without the check it would wake
+  by mistake about four times an hour with a television on. If speech recognition does not answer, the assistant goes on without the check.
+- What counts as "Nocti" in a transcript is in `echo-listener/echo_wakename.py`. The list began with 120 clips of the training voices, and was widened twice after looking at what
   speech recognition wrote for the test voices. So the numbers after the check are somewhat too good; those of the models alone are not affected.
 - The false wakes are too few to rank the wake words. Real television, conversation and people were not tested.
 
@@ -116,13 +133,14 @@ sha256sum $D/models/*.onnx                  # embedding_model 70d16429..., melsp
 python sources.py $D                        # 11 GB to download
 export OMP_NUM_THREADS=1                    # these three use one process per core
 P=okay_nocti                                # or nocti, hey_jarvis: see phrases.py
-python make_clips.py --voice $D/raw/voices/en-us-libritts-high.onnx --phrase $P --out $D/clips/$P
+python make_clips.py --voice $D/raw/voices/en-us-libritts-high.onnx --phrase $P --out $D/clips/$P      # nocti: --reuse $D/clips/okay_nocti saves time
 python make_features.py $D --phrase $P --clips $D/clips/$P --models $D/models --hours 24
 unset OMP_NUM_THREADS
-python train.py $D --phrase $P --out $D/$P.tflite
+python train.py $D --phrase $P --out $D/$P.tflite                                                     # nocti: with --per-hour 2
 ```
 
 To compare, make the test phrases with `make_test_clips.py` (it needs Kokoro's two files, and for "Hey Jarvis" a copy of
 [Picovoice's benchmark](https://github.com/Picovoice/wake-word-benchmark)), then run `evaluate.py` for the models alone or `evaluate_whole.py` with the
-assistant's check. All explain their options with `--help`. For a second phrase, `--speech-from` saves a third of the recordings, and the ordinary sound is reused.
+assistant's check. All explain their options with `--help`. For a second phrase, `--reuse` takes over recordings of the same words, and the ordinary sound is reused. Our `nocti` was made
+with `--reuse` from `okay_nocti` and from an earlier `nocti` without openings.
 `WAKE_MODELS=$D/models python test_wake_training.py` checks that training sees the same numbers as the container.
