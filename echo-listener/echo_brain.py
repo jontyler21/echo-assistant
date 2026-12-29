@@ -18,6 +18,7 @@ import re
 
 import echo_addressed
 import echo_local_tier
+from echo_wakename import NAME
 import voice_commands
 
 ENABLED = os.environ.get("ECHO_BRAIN", "off").strip().lower() in ("1", "on", "true", "yes")
@@ -105,7 +106,7 @@ TOOLS = [
 ]
 NAMES = {t["function"]["name"]: t["function"]["parameters"] for t in TOOLS}
 
-SYSTEM = (
+SYSTEM = NAME.call(
     "You are Jarvis, the voice assistant in a kitchen, on a small smart speaker with a screen. Each user message is a speech transcript, "
     "so words can be misheard; go by what was most likely said. You always reply by calling tools.\n"
     "- To do something, call its tool. When a sentence holds two requests, call two tools, in order; never drop one.\n"
@@ -123,12 +124,12 @@ SYSTEM = (
     "other; act only on a clear command or question to an assistant, or a clear follow-up to what you just said, and call ignore for plans, opinions and remarks.\n"
     "- Never say you did something unless you called its tool."
 )
-WEB_SYSTEM = (
+WEB_SYSTEM = NAME.call(
     "You are Jarvis, a voice assistant. Answer the user's question from the web search results given, in one or two short spoken sentences. Use only what the results say. "
     "Mind the dates: today's date is in the state line. If they asked about a certain day and the results only show another day, say what they do show and its day. If the results do not "
     "answer it, say you could not find it. Plain words, no lists, no markdown, no web addresses."
 )
-WORD_SYSTEM = (
+WORD_SYSTEM = NAME.call(
     "You are Jarvis, a voice assistant. Answer the user's question from the data given, in one to three short spoken sentences. Use only facts "
     "in the data; if it does not hold the answer, say so. Plain words, no lists, no markdown. Round temperatures to whole degrees and leave out "
     "the unit. Say days by name."
@@ -245,7 +246,7 @@ def state_line(now=None, facts=()):
 
 
 def messages(text, history=(), now=None, facts=()):
-    return [{"role": "system", "content": SYSTEM}, *history, {"role": "user", "content": f"{state_line(now, facts)}\n{text}"}]
+    return [{"role": "system", "content": SYSTEM}, *history, {"role": "user", "content": f"{state_line(now, facts)}\n{NAME.shown(text)}"}]
 
 
 def parse(reply):

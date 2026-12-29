@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""Turn the clips (make_clips.py) and recordings (sources.py) into training data: DATA/features/*.npz
+"""Turn the clips (make_clips.py) and recordings (sources.py) into training data: ordinary sound in DATA/features/*.npy, which
+every phrase shares, and the voices in DATA/features/PHRASE/*.npz
 
-  make_features.py DATA --clips clips --models FOLDER [--rounds 3] [--jobs 4]
+  make_features.py DATA --phrase hey_jarvis --clips clips/hey_jarvis --models FOLDER [--rounds 3] [--jobs 4]
 
 FOLDER holds openWakeWord's melspectrogram.onnx and embedding_model.onnx (README.md says where they come from).
 Every tenth voice, and a slice of the ordinary speech, is kept aside to choose the best training step.
@@ -13,6 +14,7 @@ from pathlib import Path
 
 import numpy as np
 
+import phrases
 from features import FIRING, HOP, MEL_IN, RATE, WARM, WINDOWS, Embedder, Room, bend, embedding_end, place
 
 STEPS = WARM - 1 + WINDOWS + 12        # 13 windows a clip
@@ -34,7 +36,7 @@ def windows(emb: np.ndarray, picks) -> np.ndarray:
 
 def _voice(sid: int):
     """The windows of one voice: phrase just finished (wake), and everything it must not fire on (near)."""
-    path = Path(_args.data) / "features" / f"voice-{sid:04d}.npz"
+    path = Path(_args.data) / "features" / _args.phrase / f"voice-{sid:04d}.npz"
     source = Path(_args.clips) / f"{sid:04d}.npz"
     if path.exists() or not source.exists():
         return 0
@@ -92,13 +94,14 @@ def _stream(job):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("data", type=Path)
+    ap.add_argument("--phrase", required=True, choices=phrases.PHRASES)
     ap.add_argument("--clips", required=True, type=Path)
     ap.add_argument("--models", required=True, type=Path)
     ap.add_argument("--rounds", type=int, default=3)
     ap.add_argument("--hours", type=float, default=30, help="hours of ordinary speech to use")
     ap.add_argument("--jobs", type=int, default=os.cpu_count())
     a = ap.parse_args()
-    (a.data / "features").mkdir(exist_ok=True)
+    (a.data / "features" / a.phrase).mkdir(parents=True, exist_ok=True)
     jobs, block = [], 240 * RATE
     for name, hours in (("speech", a.hours), ("words", 6), ("noise", 1), ("music", 0.5)):
         total = min(len(np.load(a.data / "audio" / f"train-{name}.npy", mmap_mode="r")), int(hours * 3600 * RATE))

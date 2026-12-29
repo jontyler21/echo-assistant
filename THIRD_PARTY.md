@@ -43,5 +43,5 @@ show that a file has not changed since then, not who made it.
 ## What this means for you
 
 Using it at home is fine under all of these. Selling it, or a device with it, is not possible with this wake word model.
-The project's own model (`wake_model = "own"`, experimental) was made without non-commercial material: [wake-training](wake-training/README.md) lists what went in, with credits. Passing on a bundle that
+The project's own models (`wake_model = "own"`, or another `wake_word`; experimental) were made without non-commercial material: [wake-training](wake-training/README.md) lists what went in, with credits. Passing on a bundle that
 contains the voice packages brings the GPL's conditions with it; this repository only tells your computer to download them.

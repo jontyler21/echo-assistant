@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Train the wake word model on DATA/features and write it as a TFLite file the wake word container can load.
 
-  train.py DATA --out hey_jarvis.tflite [--steps 10000] [--per-hour 0.5] [--seed 0]
+  train.py DATA --phrase hey_jarvis --out hey_jarvis.tflite [--steps 10000] [--per-hour 0.5] [--seed 0]
 
 As it learns, the ordinary sound that fools the model most is shown to it more often. The version kept is the one that misses the fewest phrases of
 held-out voices at --per-hour false wakes in held-out sound; its level becomes 0.5, the threshold the container uses.
@@ -17,6 +17,7 @@ os.environ.setdefault("TF_CPP_MIN_LOG_LEVEL", "3")
 import numpy as np   # noqa: E402
 
 from features import FIRING, HOP, RATE, WINDOWS   # noqa: E402
+from phrases import PHRASES   # noqa: E402
 
 REST = int(2 * RATE / HOP)              # the container stays quiet for 2 s after a wake
 
@@ -56,9 +57,9 @@ def build(mean, std, seed):
     return keras.Model(inp, L.Dense(1)(x))              # the logit
 
 
-def load(folder: Path):
+def load(folder: Path, phrase: str):
     voices = {"train": ([], []), "keep": ([], [])}
-    for p in sorted(folder.glob("voice-*[0-9].npz")):
+    for p in sorted((folder / phrase).glob("voice-*[0-9].npz")):
         with np.load(p) as z:
             part = voices["keep" if int(p.stem.split("-")[1]) % 10 == 0 else "train"]
             part[0].append(z["wake"])
@@ -95,6 +96,7 @@ def export(model, shift: float, path: Path):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("data", type=Path)
+    ap.add_argument("--phrase", required=True, choices=PHRASES)
     ap.add_argument("--out", required=True, type=Path)
     ap.add_argument("--steps", type=int, default=10000)
     ap.add_argument("--per-hour", type=float, default=0.5)
@@ -102,7 +104,7 @@ def main():
     a = ap.parse_args()
     import keras
     import tensorflow as tf
-    voices, streams = load(a.data / "features")
+    voices, streams = load(a.data / "features", a.phrase)
     wake, near = voices["train"]
     flat = np.concatenate(streams["train"])
     starts = np.concatenate([np.arange(o, o + len(s) - WINDOWS) for o, s in zip(np.cumsum([0] + [len(s) for s in streams["train"]]), streams["train"])])
@@ -160,7 +162,7 @@ def main():
                 v.assign(back)
     model.set_weights(best[1])
     export(model, best[2], a.out)
-    a.out.with_suffix(".json").write_text(json.dumps({"steps": a.steps, "seed": a.seed, "per_hour": a.per_hour, "level": best[2], "kept_aside_error": best[0]}) + "\n")
+    a.out.with_suffix(".json").write_text(json.dumps({"phrase": a.phrase, "steps": a.steps, "seed": a.seed, "per_hour": a.per_hour, "level": best[2], "kept_aside_error": best[0]}) + "\n")
     print(f"wrote {a.out} ({a.out.stat().st_size} bytes)")
 
 

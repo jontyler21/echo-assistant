@@ -4,7 +4,8 @@
 Only that model is used, because it was trained from scratch on LibriTTS (CC BY 4.0). Most other Piper voices, "libritts_r medium" of the usual
 wake word recipes included, were fine-tuned from voices whose recordings may not be used commercially (see README.md).
 
-  make_clips.py --voice en-us-libritts-high.onnx --out clips [--jobs 4] [--speakers 904]
+  make_clips.py --voice en-us-libritts-high.onnx --phrase hey_jarvis --out clips/hey_jarvis [--jobs 4] [--speakers 904]
+                [--speech-from clips/other_phrase]    take the ordinary sentences from there: they are the same for every phrase, and slow to make
 """
 import argparse
 import json
@@ -19,7 +20,7 @@ import phrases
 
 RATE = 16000
 PER_VOICE = {"wake": 10, "near": 7, "speech": 3}
-_session = _config = _phonemizer = None
+_session = _config = _phonemizer = _phrase = None
 
 
 def trim(x: np.ndarray, rate: int) -> np.ndarray:
@@ -43,8 +44,8 @@ def to_ids(ipa: str, table: dict) -> list:
     return out + list(table["$"])
 
 
-def _start(voice: str):
-    global _session, _config, _phonemizer
+def _start(voice: str, phrase: str):
+    global _session, _config, _phonemizer, _phrase
     import onnxruntime as ort
     from piper_tts.phonemize_espeak import EspeakPhonemizer
     opts = ort.SessionOptions()
@@ -52,6 +53,7 @@ def _start(voice: str):
     _session = ort.InferenceSession(voice, opts, providers=["CPUExecutionProvider"])
     _config = json.loads(Path(voice + ".json").read_text())
     _phonemizer = EspeakPhonemizer()
+    _phrase = phrases.PHRASES[phrase]
 
 
 def _ipa(text: str) -> str:
@@ -60,18 +62,24 @@ def _ipa(text: str) -> str:
 
 def _speak(job):
     from scipy.signal import resample_poly
-    sid, out = job
+    sid, out, speech_from = job
     path = Path(out) / f"{sid:04d}.npz"
     if path.exists():
         return 0
     rng = np.random.default_rng(1000 + sid)
-    items = [("wake", "hey jarvis", pick(rng, phrases.WAKE_IPA).replace(" ", pick(rng, phrases.WAKE_JOIN), 1) + pick(rng, phrases.WAKE_END))
+    items = [("wake", _phrase.text, pick(rng, _phrase.ipa).replace(" ", pick(rng, phrases.WAKE_JOIN), 1) + pick(rng, phrases.WAKE_END))
              for _ in range(PER_VOICE["wake"])]
-    for kind, texts in (("near", phrases.NEAR), ("speech", phrases.SPEECH)):
+    clips = {}
+    shared = Path(speech_from) / f"{sid:04d}.npz" if speech_from else None
+    if shared and shared.exists():
+        with np.load(shared) as z:
+            clips = {k: z[k] for k in z.files if k.startswith("speech|")}
+    for kind, texts in (("near", _phrase.near), ("speech", [] if clips else phrases.SPEECH)):
+        if not texts:
+            continue
         items += [(kind, t, _ipa(t) + ".") for t in rng.choice(texts, PER_VOICE[kind], replace=False)]
     rate, table = _config["audio"]["sample_rate"], _config["phoneme_id_map"]
     g = math.gcd(RATE, rate)
-    clips = {}
     for start in range(0, len(items), 5):              # small batches of one voice; each batch has its own speed and liveliness
         batch = items[start:start + 5]
         ids = [to_ids(ipa, table) for _, _, ipa in batch]
@@ -84,7 +92,7 @@ def _speak(job):
         for k, (kind, text, _) in enumerate(batch):
             x = trim(audio[k].ravel().astype(np.float32), rate)
             x = resample_poly(x, RATE // g, rate // g)
-            if kind == "wake" and not 0.35 * RATE <= len(x) <= 1.6 * RATE:       # the voice stumbled
+            if kind == "wake" and not _phrase.seconds[0] * RATE <= len(x) <= _phrase.seconds[1] * RATE:       # the voice stumbled
                 continue
             if len(x) < 0.1 * RATE:
                 continue
@@ -98,14 +106,16 @@ def _speak(job):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--voice", required=True)
+    ap.add_argument("--phrase", required=True, choices=phrases.PHRASES)
     ap.add_argument("--out", required=True)
+    ap.add_argument("--speech-from")
     ap.add_argument("--jobs", type=int, default=os.cpu_count())
     ap.add_argument("--speakers", type=int, default=904)
     a = ap.parse_args()
     Path(a.out).mkdir(parents=True, exist_ok=True)
     total = 0
-    with mp.get_context("spawn").Pool(a.jobs, _start, (a.voice,)) as pool:
-        for n, made in enumerate(pool.imap_unordered(_speak, [(s, a.out) for s in range(a.speakers)]), 1):
+    with mp.get_context("spawn").Pool(a.jobs, _start, (a.voice, a.phrase)) as pool:
+        for n, made in enumerate(pool.imap_unordered(_speak, [(s, a.out, a.speech_from) for s in range(a.speakers)]), 1):
             total += made
             if n % 50 == 0 or n == a.speakers:
                 print(f"{n}/{a.speakers} voices, {total} new clips", flush=True)
