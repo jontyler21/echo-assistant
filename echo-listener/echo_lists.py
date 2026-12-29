@@ -29,8 +29,6 @@ NO_LIGHT = "No light is set up, so nothing changed."
 _LIGHT_WORD = re.compile(r"\b(?:lights?|lamps?|light ?bulbs?|led(?:s| strip| lights?)?)\b")
 _LIGHT_DO = re.compile(r"\b(?:turn|switch|put|shut|dim|brighten|kill|cut|flip|set|make|change)\b|^(?:the )?(?:[a-z]+ ){0,2}(?:lights?|lamps?) (?:on|off|out|up|down)\b|\b(?:on|off)$")
 SAY_MAX = 6
-LIST_INTENTS = frozenset({"list.add", "list.show", "list.remove", "list.clear"})
-SCENE_INTENTS = frozenset({"scene.run"})
 
 SCENES = {   # key -> (script entity, spoken reply)
     "good night": ("script.good_night", "Good night."),

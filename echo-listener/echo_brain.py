@@ -22,7 +22,6 @@ import voice_commands
 
 ENABLED = os.environ.get("ECHO_BRAIN", "off").strip().lower() in ("1", "on", "true", "yes")
 TIMEOUT_S = float(os.environ.get("ECHO_BRAIN_TIMEOUT_S", "4"))        # one decision; slower = the old lanes answer
-WORD_TIMEOUT_S = float(os.environ.get("ECHO_BRAIN_WORD_TIMEOUT_S", "5"))
 MAX_CALLS = 4                 # actions in one request
 MAX_TOKENS = 260
 DAYS = ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday")

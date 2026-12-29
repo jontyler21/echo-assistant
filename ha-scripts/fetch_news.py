@@ -20,7 +20,7 @@ from urllib.parse import urljoin, urlsplit
 from html import unescape
 from xml.etree import ElementTree as ET
 from email.utils import parsedate_to_datetime
-from datetime import datetime, timezone
+from datetime import datetime
 
 def strip_html(text):
     text = re.sub(r'<[^>]+>', ' ', text)

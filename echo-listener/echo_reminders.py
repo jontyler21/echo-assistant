@@ -232,7 +232,6 @@ def _clean_text(rest: str) -> str:
 
 
 # ------------------------------------------------------------------ phrases
-REM_NAME = r"(?:(?:the|my|our) )?(?:(?P<name>[a-z0-9 ]+?) )?reminders?"
 _LIST_RES = [
     re.compile(r"(?:what|which)(?: are| is)?(?: all)?(?: my| the| our)? reminders?(?: do i have| have i| are set| are there| did i set| i have)?(?: set| today| left)?"),
     re.compile(r"(?:what|which) reminders (?:do i have|have i got|are (?:set|there|coming up)|did i set)"),

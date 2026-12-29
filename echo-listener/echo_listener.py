@@ -314,7 +314,6 @@ def ha_date_text(t: time.struct_time) -> str:
     return f"{time.strftime('%B', t)} {d}{suf}, {t.tm_year}"
 # Optional wake chime instead of a spoken "Yes?" (the on-screen orb is the main cue). Default off.
 CHIME = os.environ.get("ECHO_CHIME", "0").lower() in ("1", "on", "true", "yes")
-CHIME_DELAY = float(os.environ.get("ECHO_CHIME_DELAY", "0.5"))   # MQTT publish -> sound on the Echo
 CHIME_HOST_PATH = os.path.join(HA_CONFIG_DIR, "www", "echo_chime.wav")
 # If set (with ECHO_CHIME=1), the wake sound is this short phrase in the Kokoro voice, made once at
 # startup and cached, instead of the tone. It never sits on the wake path: capture starts at once.
@@ -793,12 +792,6 @@ def _adb_am_start(args) -> bool:
         if r.returncode == 0 and "Error" not in r.stdout:
             return True
     return False
-
-
-def front_dashboard() -> bool:
-    """Bring the WallPanel dashboard in front of another app (e.g. Spotify) without
-    recreating it (REORDER_TO_FRONT), so its page and state stay as they are."""
-    return _adb_am_start(["-n", WALLPANEL_ACT, "-f", "0x00020000"])
 
 
 def open_spotify() -> bool:

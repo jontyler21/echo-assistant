@@ -108,7 +108,6 @@ CAMERA_WIDTH = _env_num("PR_CAMERA_WIDTH", 1920)      # the reader scales the pi
 CAMERA_FPS = _env_num("PR_CAMERA_FPS", 15)            # and caps the rate here (the main stream is 20 fps)
 CAMERA_QUALITY = _env_num("PR_CAMERA_QUALITY", 5)     # ffmpeg -q:v for the MJPEG (2 best .. 31 worst)
 STREAM_FPS = CAMERA_FPS
-STREAM_MAX_BACKLOG = 40   # frames (4 s) held at most while pacing; more is dropped from the front so the delay stays bounded
 STREAM_RTSP_BACKLOG = 5   # go2rtc's RTSP arrives steadily, so at most 0.5 s is held
 LIVE_FPS = float(CAMERA_FPS) if (CAM_SOURCE == "reolink" and SMOOTH_VIDEO) else 5.0                                  # the phone's live view: at most 5 frames a second
 MAX_FRAME = 4_000_000
