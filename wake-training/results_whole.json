@@ -11,123 +11,11 @@
   ],
   "nocti": [
    "nocti"
-  ],
-  "okay nocti or nocti": [
-   "okay_nocti",
-   "nocti"
   ]
  },
  "phrases": [
   {
    "kind": "wake",
-   "system": "okay nocti or nocti",
-   "group": "okay nocti, with a command",
-   "setting": "room",
-   "clips": 28,
-   "model": 1.0,
-   "checked": 1.0
-  },
-  {
-   "kind": "wake",
-   "system": "okay nocti or nocti",
-   "group": "okay nocti, with a command",
-   "setting": "noisy room",
-   "clips": 28,
-   "model": 0.8214285714285714,
-   "checked": 0.75
-  },
-  {
-   "kind": "wake",
-   "system": "okay nocti or nocti",
-   "group": "okay nocti, with a command",
-   "setting": "clean",
-   "clips": 28,
-   "model": 1.0,
-   "checked": 1.0
-  },
-  {
-   "kind": "wake",
-   "system": "okay nocti or nocti",
-   "group": "okay nocti",
-   "setting": "room",
-   "clips": 164,
-   "model": 0.9634146341463414,
-   "checked": 0.8597560975609756
-  },
-  {
-   "kind": "wake",
-   "system": "okay nocti or nocti",
-   "group": "okay nocti",
-   "setting": "noisy room",
-   "clips": 164,
-   "model": 0.7987804878048781,
-   "checked": 0.6524390243902439
-  },
-  {
-   "kind": "wake",
-   "system": "okay nocti or nocti",
-   "group": "okay nocti",
-   "setting": "clean",
-   "clips": 164,
-   "model": 1.0,
-   "checked": 1.0
-  },
-  {
-   "kind": "wake",
-   "system": "okay nocti or nocti",
-   "group": "nocti, with a command",
-   "setting": "room",
-   "clips": 28,
-   "model": 0.7142857142857143,
-   "checked": 0.5357142857142857
-  },
-  {
-   "kind": "wake",
-   "system": "okay nocti or nocti",
-   "group": "nocti, with a command",
-   "setting": "noisy room",
-   "clips": 28,
-   "model": 0.4642857142857143,
-   "checked": 0.32142857142857145
-  },
-  {
-   "kind": "wake",
-   "system": "okay nocti or nocti",
-   "group": "nocti, with a command",
-   "setting": "clean",
-   "clips": 28,
-   "model": 0.75,
-   "checked": 0.7142857142857143
-  },
-  {
-   "kind": "wake",
-   "system": "okay nocti or nocti",
-   "group": "nocti",
-   "setting": "room",
-   "clips": 164,
-   "model": 0.8414634146341463,
-   "checked": 0.6524390243902439
-  },
-  {
-   "kind": "wake",
-   "system": "okay nocti or nocti",
-   "group": "nocti",
-   "setting": "noisy room",
-   "clips": 164,
-   "model": 0.5975609756097561,
-   "checked": 0.45121951219512196
-  },
-  {
-   "kind": "wake",
-   "system": "okay nocti or nocti",
-   "group": "nocti",
-   "setting": "clean",
-   "clips": 164,
-   "model": 0.926829268292683,
-   "checked": 0.9085365853658537
-  },
-  {
-   "kind": "wake",
    "system": "okay nocti",
    "group": "with a command",
    "setting": "room",
@@ -179,60 +67,6 @@
    "clips": 164,
    "model": 1.0,
    "checked": 1.0
-  },
-  {
-   "kind": "wake",
-   "system": "nocti",
-   "group": "with a command",
-   "setting": "room",
-   "clips": 28,
-   "model": 0.7142857142857143,
-   "checked": 0.5357142857142857
-  },
-  {
-   "kind": "wake",
-   "system": "nocti",
-   "group": "with a command",
-   "setting": "noisy room",
-   "clips": 28,
-   "model": 0.42857142857142855,
-   "checked": 0.32142857142857145
-  },
-  {
-   "kind": "wake",
-   "system": "nocti",
-   "group": "with a command",
-   "setting": "clean",
-   "clips": 28,
-   "model": 0.75,
-   "checked": 0.7142857142857143
-  },
-  {
-   "kind": "wake",
-   "system": "nocti",
-   "group": "alone",
-   "setting": "room",
-   "clips": 164,
-   "model": 0.8414634146341463,
-   "checked": 0.6524390243902439
-  },
-  {
-   "kind": "wake",
-   "system": "nocti",
-   "group": "alone",
-   "setting": "noisy room",
-   "clips": 164,
-   "model": 0.5975609756097561,
-   "checked": 0.45121951219512196
-  },
-  {
-   "kind": "wake",
-   "system": "nocti",
-   "group": "alone",
-   "setting": "clean",
-   "clips": 164,
-   "model": 0.926829268292683,
-   "checked": 0.9085365853658537
   },
   {
    "kind": "wake",
@@ -398,60 +232,6 @@
   },
   {
    "kind": "near",
-   "system": "nocti",
-   "group": "similar phrases not trained on",
-   "setting": "room",
-   "clips": 266,
-   "model": 0.09022556390977443,
-   "checked": 0.045112781954887216
-  },
-  {
-   "kind": "near",
-   "system": "nocti",
-   "group": "similar phrases not trained on",
-   "setting": "noisy room",
-   "clips": 266,
-   "model": 0.09022556390977443,
-   "checked": 0.05263157894736842
-  },
-  {
-   "kind": "near",
-   "system": "nocti",
-   "group": "similar phrases not trained on",
-   "setting": "clean",
-   "clips": 266,
-   "model": 0.011278195488721804,
-   "checked": 0.0037593984962406013
-  },
-  {
-   "kind": "near",
-   "system": "nocti",
-   "group": "similar phrases",
-   "setting": "room",
-   "clips": 162,
-   "model": 0.06172839506172839,
-   "checked": 0.043209876543209874
-  },
-  {
-   "kind": "near",
-   "system": "nocti",
-   "group": "similar phrases",
-   "setting": "noisy room",
-   "clips": 162,
-   "model": 0.05555555555555555,
-   "checked": 0.018518518518518517
-  },
-  {
-   "kind": "near",
-   "system": "nocti",
-   "group": "similar phrases",
-   "setting": "clean",
-   "clips": 162,
-   "model": 0.006172839506172839,
-   "checked": 0.006172839506172839
-  },
-  {
-   "kind": "near",
    "system": "hey jarvis (own)",
    "group": "similar phrases",
    "setting": "room",
@@ -503,6 +283,492 @@
    "clips": 162,
    "model": 0.08641975308641975,
    "checked": 0.006172839506172839
+  },
+  {
+   "kind": "wake",
+   "system": "nocti",
+   "group": "yo",
+   "setting": "room",
+   "clips": 56,
+   "model": 0.9642857142857143,
+   "checked": 0.6428571428571429
+  },
+  {
+   "kind": "wake",
+   "system": "nocti",
+   "group": "yo",
+   "setting": "noisy room",
+   "clips": 56,
+   "model": 0.6428571428571429,
+   "checked": 0.26785714285714285
+  },
+  {
+   "kind": "wake",
+   "system": "nocti",
+   "group": "yo",
+   "setting": "clean",
+   "clips": 56,
+   "model": 1.0,
+   "checked": 1.0
+  },
+  {
+   "kind": "wake",
+   "system": "nocti",
+   "group": "with a command",
+   "setting": "room",
+   "clips": 28,
+   "model": 0.7142857142857143,
+   "checked": 0.5357142857142857
+  },
+  {
+   "kind": "wake",
+   "system": "nocti",
+   "group": "with a command",
+   "setting": "noisy room",
+   "clips": 28,
+   "model": 0.39285714285714285,
+   "checked": 0.2857142857142857
+  },
+  {
+   "kind": "wake",
+   "system": "nocti",
+   "group": "with a command",
+   "setting": "clean",
+   "clips": 28,
+   "model": 0.8571428571428571,
+   "checked": 0.7857142857142857
+  },
+  {
+   "kind": "wake",
+   "system": "nocti",
+   "group": "wake up",
+   "setting": "room",
+   "clips": 56,
+   "model": 0.8035714285714286,
+   "checked": 0.6785714285714286
+  },
+  {
+   "kind": "wake",
+   "system": "nocti",
+   "group": "wake up",
+   "setting": "noisy room",
+   "clips": 56,
+   "model": 0.5535714285714286,
+   "checked": 0.4642857142857143
+  },
+  {
+   "kind": "wake",
+   "system": "nocti",
+   "group": "wake up",
+   "setting": "clean",
+   "clips": 56,
+   "model": 1.0,
+   "checked": 0.9821428571428571
+  },
+  {
+   "kind": "wake",
+   "system": "nocti",
+   "group": "okay, with a command",
+   "setting": "room",
+   "clips": 28,
+   "model": 0.9642857142857143,
+   "checked": 0.9642857142857143
+  },
+  {
+   "kind": "wake",
+   "system": "nocti",
+   "group": "okay, with a command",
+   "setting": "noisy room",
+   "clips": 28,
+   "model": 0.7142857142857143,
+   "checked": 0.6785714285714286
+  },
+  {
+   "kind": "wake",
+   "system": "nocti",
+   "group": "okay, with a command",
+   "setting": "clean",
+   "clips": 28,
+   "model": 1.0,
+   "checked": 1.0
+  },
+  {
+   "kind": "wake",
+   "system": "nocti",
+   "group": "okay",
+   "setting": "room",
+   "clips": 164,
+   "model": 0.9695121951219512,
+   "checked": 0.8780487804878049
+  },
+  {
+   "kind": "wake",
+   "system": "nocti",
+   "group": "okay",
+   "setting": "noisy room",
+   "clips": 164,
+   "model": 0.7073170731707317,
+   "checked": 0.6158536585365854
+  },
+  {
+   "kind": "wake",
+   "system": "nocti",
+   "group": "okay",
+   "setting": "clean",
+   "clips": 164,
+   "model": 1.0,
+   "checked": 1.0
+  },
+  {
+   "kind": "wake",
+   "system": "nocti",
+   "group": "oh",
+   "setting": "room",
+   "clips": 56,
+   "model": 0.9285714285714286,
+   "checked": 0.30357142857142855
+  },
+  {
+   "kind": "wake",
+   "system": "nocti",
+   "group": "oh",
+   "setting": "noisy room",
+   "clips": 56,
+   "model": 0.6428571428571429,
+   "checked": 0.14285714285714285
+  },
+  {
+   "kind": "wake",
+   "system": "nocti",
+   "group": "oh",
+   "setting": "clean",
+   "clips": 56,
+   "model": 1.0,
+   "checked": 0.7321428571428571
+  },
+  {
+   "kind": "wake",
+   "system": "nocti",
+   "group": "listen",
+   "setting": "room",
+   "clips": 56,
+   "model": 1.0,
+   "checked": 0.8571428571428571
+  },
+  {
+   "kind": "wake",
+   "system": "nocti",
+   "group": "listen",
+   "setting": "noisy room",
+   "clips": 56,
+   "model": 0.75,
+   "checked": 0.5178571428571429
+  },
+  {
+   "kind": "wake",
+   "system": "nocti",
+   "group": "listen",
+   "setting": "clean",
+   "clips": 56,
+   "model": 1.0,
+   "checked": 1.0
+  },
+  {
+   "kind": "wake",
+   "system": "nocti",
+   "group": "hi",
+   "setting": "room",
+   "clips": 56,
+   "model": 0.9107142857142857,
+   "checked": 0.6964285714285714
+  },
+  {
+   "kind": "wake",
+   "system": "nocti",
+   "group": "hi",
+   "setting": "noisy room",
+   "clips": 56,
+   "model": 0.7321428571428571,
+   "checked": 0.375
+  },
+  {
+   "kind": "wake",
+   "system": "nocti",
+   "group": "hi",
+   "setting": "clean",
+   "clips": 56,
+   "model": 1.0,
+   "checked": 0.9642857142857143
+  },
+  {
+   "kind": "wake",
+   "system": "nocti",
+   "group": "hey",
+   "setting": "room",
+   "clips": 56,
+   "model": 0.9285714285714286,
+   "checked": 0.625
+  },
+  {
+   "kind": "wake",
+   "system": "nocti",
+   "group": "hey",
+   "setting": "noisy room",
+   "clips": 56,
+   "model": 0.7321428571428571,
+   "checked": 0.39285714285714285
+  },
+  {
+   "kind": "wake",
+   "system": "nocti",
+   "group": "hey",
+   "setting": "clean",
+   "clips": 56,
+   "model": 0.9821428571428571,
+   "checked": 0.9821428571428571
+  },
+  {
+   "kind": "wake",
+   "system": "nocti",
+   "group": "hello",
+   "setting": "room",
+   "clips": 56,
+   "model": 0.9464285714285714,
+   "checked": 0.8928571428571429
+  },
+  {
+   "kind": "wake",
+   "system": "nocti",
+   "group": "hello",
+   "setting": "noisy room",
+   "clips": 56,
+   "model": 0.7142857142857143,
+   "checked": 0.48214285714285715
+  },
+  {
+   "kind": "wake",
+   "system": "nocti",
+   "group": "hello",
+   "setting": "clean",
+   "clips": 56,
+   "model": 1.0,
+   "checked": 1.0
+  },
+  {
+   "kind": "wake",
+   "system": "nocti",
+   "group": "good morning",
+   "setting": "room",
+   "clips": 56,
+   "model": 0.9285714285714286,
+   "checked": 0.7857142857142857
+  },
+  {
+   "kind": "wake",
+   "system": "nocti",
+   "group": "good morning",
+   "setting": "noisy room",
+   "clips": 56,
+   "model": 0.7678571428571429,
+   "checked": 0.625
+  },
+  {
+   "kind": "wake",
+   "system": "nocti",
+   "group": "good morning",
+   "setting": "clean",
+   "clips": 56,
+   "model": 1.0,
+   "checked": 0.9464285714285714
+  },
+  {
+   "kind": "wake",
+   "system": "nocti",
+   "group": "excuse me",
+   "setting": "room",
+   "clips": 56,
+   "model": 0.8928571428571429,
+   "checked": 0.8392857142857143
+  },
+  {
+   "kind": "wake",
+   "system": "nocti",
+   "group": "excuse me",
+   "setting": "noisy room",
+   "clips": 56,
+   "model": 0.6785714285714286,
+   "checked": 0.48214285714285715
+  },
+  {
+   "kind": "wake",
+   "system": "nocti",
+   "group": "excuse me",
+   "setting": "clean",
+   "clips": 56,
+   "model": 1.0,
+   "checked": 0.9821428571428571
+  },
+  {
+   "kind": "wake",
+   "system": "nocti",
+   "group": "alright",
+   "setting": "room",
+   "clips": 56,
+   "model": 0.9821428571428571,
+   "checked": 0.8571428571428571
+  },
+  {
+   "kind": "wake",
+   "system": "nocti",
+   "group": "alright",
+   "setting": "noisy room",
+   "clips": 56,
+   "model": 0.7321428571428571,
+   "checked": 0.5357142857142857
+  },
+  {
+   "kind": "wake",
+   "system": "nocti",
+   "group": "alright",
+   "setting": "clean",
+   "clips": 56,
+   "model": 1.0,
+   "checked": 0.9821428571428571
+  },
+  {
+   "kind": "wake",
+   "system": "nocti",
+   "group": "alone",
+   "setting": "room",
+   "clips": 164,
+   "model": 0.8536585365853658,
+   "checked": 0.6646341463414634
+  },
+  {
+   "kind": "wake",
+   "system": "nocti",
+   "group": "alone",
+   "setting": "noisy room",
+   "clips": 164,
+   "model": 0.5914634146341463,
+   "checked": 0.4146341463414634
+  },
+  {
+   "kind": "wake",
+   "system": "nocti",
+   "group": "alone",
+   "setting": "clean",
+   "clips": 164,
+   "model": 0.9512195121951219,
+   "checked": 0.9207317073170732
+  },
+  {
+   "kind": "near",
+   "system": "nocti",
+   "group": "those, behind an opening",
+   "setting": "room",
+   "clips": 112,
+   "model": 0.20535714285714285,
+   "checked": 0.125
+  },
+  {
+   "kind": "near",
+   "system": "nocti",
+   "group": "those, behind an opening",
+   "setting": "noisy room",
+   "clips": 112,
+   "model": 0.13392857142857142,
+   "checked": 0.044642857142857144
+  },
+  {
+   "kind": "near",
+   "system": "nocti",
+   "group": "those, behind an opening",
+   "setting": "clean",
+   "clips": 112,
+   "model": 0.16071428571428573,
+   "checked": 0.10714285714285714
+  },
+  {
+   "kind": "near",
+   "system": "nocti",
+   "group": "similar phrases not trained on",
+   "setting": "room",
+   "clips": 266,
+   "model": 0.10150375939849623,
+   "checked": 0.05263157894736842
+  },
+  {
+   "kind": "near",
+   "system": "nocti",
+   "group": "similar phrases not trained on",
+   "setting": "noisy room",
+   "clips": 266,
+   "model": 0.08646616541353383,
+   "checked": 0.04887218045112782
+  },
+  {
+   "kind": "near",
+   "system": "nocti",
+   "group": "similar phrases not trained on",
+   "setting": "clean",
+   "clips": 266,
+   "model": 0.011278195488721804,
+   "checked": 0.0037593984962406013
+  },
+  {
+   "kind": "near",
+   "system": "nocti",
+   "group": "similar phrases",
+   "setting": "room",
+   "clips": 162,
+   "model": 0.08641975308641975,
+   "checked": 0.043209876543209874
+  },
+  {
+   "kind": "near",
+   "system": "nocti",
+   "group": "similar phrases",
+   "setting": "noisy room",
+   "clips": 162,
+   "model": 0.05555555555555555,
+   "checked": 0.024691358024691357
+  },
+  {
+   "kind": "near",
+   "system": "nocti",
+   "group": "similar phrases",
+   "setting": "clean",
+   "clips": 162,
+   "model": 0.018518518518518517,
+   "checked": 0.012345679012345678
+  },
+  {
+   "kind": "near",
+   "system": "nocti",
+   "group": "okay with similar words not trained on",
+   "setting": "room",
+   "clips": 210,
+   "model": 0.319047619047619,
+   "checked": 0.26666666666666666
+  },
+  {
+   "kind": "near",
+   "system": "nocti",
+   "group": "okay with similar words not trained on",
+   "setting": "noisy room",
+   "clips": 210,
+   "model": 0.23809523809523808,
+   "checked": 0.17142857142857143
+  },
+  {
+   "kind": "near",
+   "system": "nocti",
+   "group": "okay with similar words not trained on",
+   "setting": "clean",
+   "clips": 210,
+   "model": 0.10952380952380952,
+   "checked": 0.09523809523809523
   }
  ],
  "ordinary": [
@@ -524,23 +790,7 @@
   },
   {
    "sound": "music",
-   "system": "nocti",
-   "hours": 0.25,
-   "model": 0,
-   "checked": 0,
-   "checked_per_hour_95": 11.982929094215965
-  },
-  {
-   "sound": "music",
    "system": "okay nocti",
-   "hours": 0.25,
-   "model": 0,
-   "checked": 0,
-   "checked_per_hour_95": 11.982929094215965
-  },
-  {
-   "sound": "music",
-   "system": "okay nocti or nocti",
    "hours": 0.25,
    "model": 0,
    "checked": 0,
@@ -564,23 +814,7 @@
   },
   {
    "sound": "noise",
-   "system": "nocti",
-   "hours": 0.07676072916666667,
-   "model": 0,
-   "checked": 0,
-   "checked_per_hour_95": 39.02688661345973
-  },
-  {
-   "sound": "noise",
    "system": "okay nocti",
-   "hours": 0.07676072916666667,
-   "model": 0,
-   "checked": 0,
-   "checked_per_hour_95": 39.02688661345973
-  },
-  {
-   "sound": "noise",
-   "system": "okay nocti or nocti",
    "hours": 0.07676072916666667,
    "model": 0,
    "checked": 0,
@@ -604,27 +838,11 @@
   },
   {
    "sound": "speech",
-   "system": "nocti",
-   "hours": 6.664894444444429,
-   "model": 2,
-   "checked": 1,
-   "checked_per_hour_95": 0.7117688896550884
-  },
-  {
-   "sound": "speech",
    "system": "okay nocti",
    "hours": 6.664894444444429,
    "model": 2,
    "checked": 0,
    "checked_per_hour_95": 0.44947932762102566
-  },
-  {
-   "sound": "speech",
-   "system": "okay nocti or nocti",
-   "hours": 6.664894444444429,
-   "model": 3,
-   "checked": 1,
-   "checked_per_hour_95": 0.7117688896550884
   },
   {
    "sound": "television",
@@ -641,14 +859,6 @@
    "model": 13,
    "checked": 1,
    "checked_per_hour_95": 0.7117688896550884
-  },
-  {
-   "sound": "television",
-   "system": "nocti",
-   "hours": 6.664894444444429,
-   "model": 6,
-   "checked": 0,
-   "checked_per_hour_95": 0.44947932762102566
   },
   {
    "sound": "television",
@@ -659,14 +869,6 @@
    "checked_per_hour_95": 0.44947932762102566
   },
   {
-   "sound": "television",
-   "system": "okay nocti or nocti",
-   "hours": 6.664894444444429,
-   "model": 17,
-   "checked": 0,
-   "checked_per_hour_95": 0.44947932762102566
-  },
-  {
    "sound": "words",
    "system": "hey jarvis (builtin)",
    "hours": 2.000000000000001,
@@ -684,14 +886,6 @@
   },
   {
    "sound": "words",
-   "system": "nocti",
-   "hours": 2.000000000000001,
-   "model": 0,
-   "checked": 0,
-   "checked_per_hour_95": 1.497866136776995
-  },
-  {
-   "sound": "words",
    "system": "okay nocti",
    "hours": 2.000000000000001,
    "model": 0,
@@ -699,10 +893,42 @@
    "checked_per_hour_95": 1.497866136776995
   },
   {
-   "sound": "words",
-   "system": "okay nocti or nocti",
-   "hours": 2.000000000000001,
+   "sound": "music",
+   "system": "nocti",
+   "hours": 0.25,
    "model": 0,
+   "checked": 0,
+   "checked_per_hour_95": 11.982929094215965
+  },
+  {
+   "sound": "noise",
+   "system": "nocti",
+   "hours": 0.07676072916666667,
+   "model": 0,
+   "checked": 0,
+   "checked_per_hour_95": 39.02688661345973
+  },
+  {
+   "sound": "speech",
+   "system": "nocti",
+   "hours": 6.664894444444429,
+   "model": 11,
+   "checked": 0,
+   "checked_per_hour_95": 0.44947932762102566
+  },
+  {
+   "sound": "television",
+   "system": "nocti",
+   "hours": 6.664894444444429,
+   "model": 25,
+   "checked": 1,
+   "checked_per_hour_95": 0.7117688896550884
+  },
+  {
+   "sound": "words",
+   "system": "nocti",
+   "hours": 2.000000000000001,
+   "model": 2,
    "checked": 0,
    "checked_per_hour_95": 1.497866136776995
   }

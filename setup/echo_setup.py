@@ -150,7 +150,7 @@ def _logins(v):
     return None if isinstance(v, list) and all(isinstance(x, str) and re.fullmatch(r"[^\s,\"'$`\\]+@[^\s,\"'$`\\]+", x) for x in v) else "must be a list of Tailscale logins such as you@example.com"
 
 
-WAKE_WORDS = {"hey jarvis": "hey_jarvis", "okay nocti": "okay_nocti", "nocti": "nocti", "okay nocti or nocti": "okay_nocti,nocti"}      # setting -> models
+WAKE_WORDS = {"hey jarvis": "hey_jarvis", "okay nocti": "okay_nocti", "nocti": "nocti"}      # setting -> model; "nocti" also hears "hey nocti", "listen, nocti" and so on
 
 SCHEMA = {
     "host": {"lan_ip": _ip, "timezone": _zone, "data_dir": _path},

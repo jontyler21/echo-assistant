@@ -5,6 +5,8 @@
 
 OUT/kokoro         the phrase from Kokoro's 54 voices              OUT/kokoro-near    phrases that only sound like it
 OUT/breath         the phrase and a command in one breath          OUT/kokoro-unseen  the same, but phrases that training did not have either
+OUT/opening-*      "Hey Nocti", "Listen, Nocti" and so on, one folder each, for a phrase that takes any opening
+OUT/openings-unseen  the same openings with a phrase of kokoro-unseen, on which it must stay silent
 With --jarvis, for "Hey Jarvis" only, there are real people too (Picovoice's recordings, Apache 2.0):
 OUT/real           a Kokoro "hey" in front of their "Jarvis"       OUT/real-jarvis    the same recordings without the "hey"
 """
@@ -53,6 +55,12 @@ def main():
             save(a.out / "kokoro-near" / f"{voice}_{i}.wav", *tts.create(f"{text}.", voice=voice, speed=1.0, lang="en-us"))
         for i, text in enumerate(phrase.unseen[n % 2::2] if english else []):
             save(a.out / "kokoro-unseen" / f"{voice}_{i}.wav", *tts.create(f"{text}.", voice=voice, speed=1.0, lang=lang))
+        for opening in phrases.TEST_OPENINGS if english and phrase.openings else []:
+            for i, (text, speed) in enumerate(((f"{opening} {phrase.text}!", 1.0), (f"{opening}, {phrase.text}.", 1.1))):
+                save(a.out / f"opening-{opening.lower().replace(' ', '-')}" / f"{voice}_{i}.wav", *tts.create(text, voice=voice, speed=speed, lang=lang))
+        for i in range(4 if english and phrase.openings else 0):
+            text = f"{phrases.TEST_OPENINGS[(n + i) % len(phrases.TEST_OPENINGS)]}, {phrase.unseen[(4 * n + i) % len(phrase.unseen)]}."
+            save(a.out / "openings-unseen" / f"{voice}_{i}.wav", *tts.create(text, voice=voice, speed=1.0, lang=lang))
         if english:
             save(a.out / "breath" / f"{voice}.wav", *tts.create(f"{phrase.text} {COMMANDS[n % 4]}", voice=voice, speed=1.1, lang="en-us"))
     if a.jarvis:

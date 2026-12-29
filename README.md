@@ -23,7 +23,7 @@ says what to know beforehand and links to the people who made it. After that, th
   on. The terms are the [PolyForm Strict License 1.0.0](LICENSE); see [Licence](#licence) below.
 - **The "Hey Jarvis" wake word model is for non-commercial use only** (CC BY-NC-SA 4.0, from openWakeWord). It is downloaded at setup, not included. See
   [THIRD_PARTY.md](THIRD_PARTY.md). Experimental models of our own, made without non-commercial material, can be switched on instead, for "Hey Jarvis" and for
-  another name, "Okay Nocti" or just "Nocti": see [wake-training](wake-training/README.md).
+  another name, "Nocti", with or without a "hey", "okay" or "listen" in front: see [wake-training](wake-training/README.md).
 - This project has nothing to do with Amazon, and none of the companies and projects named here endorse it. There is no warranty of any kind.
 
 ## What it does

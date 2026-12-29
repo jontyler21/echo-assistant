@@ -60,13 +60,25 @@ class Heard(unittest.TestCase):
     def test_each_model_brings_only_its_own_words(self):
         okay, alone = N.WakeName(("okay_nocti",)), N.WakeName(("nocti",))
         self.assertEqual((okay.at_wake("Naughty."), alone.at_wake("Naughty.")), ("Naughty.", "Jarvis."))
-        self.assertEqual((okay.at_wake("Okay, naughty."), alone.at_wake("Okay, nothing.")), ("Hey Jarvis.", "Okay, nothing."))
+        self.assertEqual((okay.at_wake("Okay, naughty."), alone.at_wake("Okay, nothing.")), ("Hey Jarvis.", "Hey Jarvis."))
+        self.assertEqual((okay.at_wake("Listen, naughty."), alone.at_wake("Listen, naughty.")), ("Listen, naughty.", "Hey Jarvis."))
+
+    def test_whatever_is_said_in_front_of_the_name(self):
+        for t, want in (("Listen, Nocti, pause", "Hey Jarvis, pause"), ("Hey there Nocti", "Hey Jarvis"), ("Hello Nocti, stop", "Hey Jarvis, stop"), ("Alright Nakti", "Hey Jarvis"),
+                        ("Good morning, Nocti. What's the weather?", "Good morning, Jarvis. What's the weather?"), ("Excuse me, Nocti", "Hey Jarvis")):
+            self.assertEqual(NOCTI.heard(t), want, t)
+        for t, want in (("Hello, naughty.", "Hey Jarvis."), ("Wake up, not tea. Stop.", "Hey Jarvis. Stop."), ("Good morning, naughty.", "good morning Jarvis."), ("Yonakti", "Hey Jarvis"),
+                        ("Alright, knocked it", "Hey Jarvis")):
+            self.assertEqual(NOCTI.at_wake(t).lower(), want.lower(), t)
+            self.assertEqual(NOCTI.heard(t), t)
+        for t in ("Oh no, not that", "Hello nobody", "Listen to me", "please notice", "I said hi, not him"):
+            self.assertEqual(NOCTI.at_wake(t), t)
 
     def test_what_the_screen_shows(self):
-        self.assertEqual(NOCTI.shown("Hey Jarvis, pause"), "Okay Nocti, pause")
+        self.assertEqual(NOCTI.shown("Hey Jarvis, pause"), "Nocti, pause")
         self.assertEqual(NOCTI.shown("good night Jarvis"), "good night Nocti")
         self.assertIsNone(NOCTI.shown(None))
-        self.assertEqual(N.WakeName(("nocti",)).shown("Hey Jarvis, pause"), "Nocti, pause")
+        self.assertEqual(N.WakeName(("okay_nocti",)).shown("Hey Jarvis, pause"), "Okay Nocti, pause")
 
 
 CHILD = r"""
@@ -93,11 +105,11 @@ class WholeListener(unittest.TestCase):
         return json.loads(p.stdout.splitlines()[-1])
 
     def test_nocti(self):
-        got = self.run_with("okay_nocti,nocti")
+        got = self.run_with("nocti")
         self.assertEqual(got["gate"], [True, True, True, False, False, False, False, False])
         self.assertEqual(got["after"], ["cancel all timers.", "pause", "stop", "Jarvis.", None])
         self.assertEqual((got["clean"], got["window"], got["name_only"]), ("Hey Jarvis, cancel all timers.", "", True))
-        self.assertEqual(got["names"], ["okay_nocti", "nocti"])
+        self.assertEqual(got["names"], ["nocti"])
         self.assertEqual(got["prompts"], [[True, False]] * 5)
 
     def test_jarvis(self):
