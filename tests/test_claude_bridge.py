@@ -233,5 +233,26 @@ class HungClaude(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(await self.ask(), (200, []))
 
 
+class Websites(unittest.IsolatedAsyncioTestCase):
+    """A website that is open in a browser on this computer can send requests to 127.0.0.1 too."""
+
+    async def test_the_listeners_port_is_for_programs_only(self):
+        async with TestClient(TestServer(B.create_local_app())) as c:
+            for headers in ({"Origin": "https://site.example"}, {"Origin": "null"}, {"Host": "site.example"}, {"Host": "["}):
+                for path in ("/api/voice_state", "/api/kitchen", "/api/recipe"):
+                    r = await c.post(path, data="{}", headers={"Content-Type": "text/plain", **headers})
+                    self.assertEqual(r.status, 403, (path, headers))
+            r = await c.post("/api/kitchen", json={"heartbeat": True})
+            self.assertNotEqual(r.status, 403)
+
+    async def test_another_name_for_this_computer_is_refused(self):
+        async with TestClient(TestServer(B.create_app())) as c:
+            r = await c.get("/api/voice_state?since=-1&wait=0", headers={"Host": "site.example:5100"})
+            self.assertEqual(r.status, 403)
+            for host in ("127.0.0.1:5100", *(o.split("//")[1] for o in B.ALLOWED_ORIGINS)):
+                r = await c.get("/api/voice_state?since=-1&wait=0", headers={"Host": host})
+                self.assertEqual(r.status, 200, host)
+
+
 if __name__ == "__main__":
     unittest.main()

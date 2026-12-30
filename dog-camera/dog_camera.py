@@ -21,6 +21,7 @@ import subprocess
 import sys
 import threading
 import time
+import urllib.parse
 import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -606,7 +607,21 @@ def make_handler(dc):
             self.end_headers()
             self.wfile.write(body)
 
+        def _from_a_website(self):
+            """Answers 403 when a browser may have sent this. Our programs send no Origin and ask for a loopback address;
+            a website's POST has an Origin, and one that points its own name at this computer shows it in Host."""
+            try:
+                host = urllib.parse.urlsplit("//" + (self.headers.get("Host") or "")).hostname
+            except ValueError:
+                host = None
+            if "Origin" not in self.headers and host in ("127.0.0.1", "localhost", "::1"):
+                return False
+            self._send(403, {"error": "only for programs on this computer"})
+            return True
+
         def do_GET(self):
+            if self._from_a_website():
+                return None
             if self.path == "/status":
                 return self._send(200, dc.status())
             if self.path == "/health":
@@ -614,6 +629,8 @@ def make_handler(dc):
             self._send(404, {"error": "not found"})
 
         def do_POST(self):
+            if self._from_a_website():
+                return None
             if self.path == "/watch":
                 try:
                     d = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or b"{}")
