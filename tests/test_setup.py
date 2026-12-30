@@ -193,6 +193,12 @@ class Install(Base):
             self.assertNotIn("Hey Jarvis", self.go("install"))
             self.assertIn(f'ECHO_WAKE_NAMES="{model}"', (self.d / "conf/echo.env").read_text())
 
+    def test_starting_often_is_not_taken_for_failing(self):
+        self.go("install", "--start")
+        calls = (self.d / "calls").read_text().splitlines()
+        reset, restart = (next(i for i, c in enumerate(calls) if c.startswith(f"--user {what} ")) for what in ("reset-failed", "restart"))
+        self.assertLess(reset, restart); self.assertIn("echo-listener.service", calls[reset])
+
     def test_edited_file_survives_uninstall(self):
         self.go("install"); p = self.d / "units/echo-tts.service"; p.write_text("edited")
         self.go("uninstall"); self.assertEqual(p.read_text(), "edited")

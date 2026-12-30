@@ -476,6 +476,9 @@ def compose_command(cfg):
 def start_services(cfg, data, todo):
     on = units_to_enable(cfg)
     systemctl("enable", *on)
+    # systemd refuses a service that started five times in five minutes. That is meant for one that keeps failing, not for somebody who tries settings, so the
+    # count begins again. It complains about a service that never ran, which is no problem.
+    run("systemctl", "--user", "reset-failed", *on)
     systemctl("restart", *[u for u in on if u != "echo-model.service"])           # in one call, so that systemd keeps the units' order
     if "echo-model.service" in on:      # it reads its instructions first, up to a few minutes without a graphics card: nobody waits for that
         systemctl("restart", "--no-block", "echo-model.service")
