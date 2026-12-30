@@ -218,6 +218,20 @@ class T(unittest.TestCase):
         self.assertIn("not online", self.logs[0])
         self.assertNotIn("kind of blue", " ".join(self.logs))      # numbers and reasons only, never what was asked
 
+    def test_a_title_that_sounds_like_the_error_is_not_mistaken_for_it(self):
+        """The words asked for are in this answer: waiting would be useless, and the log must not get them."""
+        tries = self.connect(1e9, "I couldn't find we are not online on Spotify.")
+        with self.assertRaisesRegex(se.SpotifyError, "couldn't find"):
+            se.play("we are not online")
+        self.assertEqual((len(tries), self.logs), (1, []))
+
+    def test_the_two_sentences_are_the_ones_spotify_host_says(self):
+        import spotify_host as sh
+        with open(sh.__file__, encoding="utf-8") as f:
+            src = f.read()
+        for sentence in se.OFFLINE:
+            self.assertIn(f'SpotifyError("{sentence}")', src)
+
     def test_other_errors_are_not_repeated(self):
         tries = self.connect(1e9, "Spotify is rate limiting us. Try again in a minute.")
         with self.assertRaisesRegex(se.SpotifyError, "rate limiting"):

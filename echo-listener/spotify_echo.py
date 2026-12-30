@@ -245,6 +245,8 @@ def _api():
 SEARCH_WATCH_S = float(os.environ.get("ECHO_SPOTIFY_SEARCH_WATCH", "90"))
 CONNECT_WAIT_S = float(os.environ.get("ECHO_SPOTIFY_CONNECT_WAIT_S", "6"))    # wait this long for the Echo's player to come online
 
+OFFLINE = ("The Echo's Spotify player is not online.", "The Echo's Spotify player is not running.")     # as spotify_host says it
+
 
 def _keep_dashboard_front():
     """Spotify's window can come up after WallPanel was raised. In front it would keep the microphone off while the music plays."""
@@ -267,9 +269,9 @@ def _play_online(sh, query, raw, opened):
         try:
             reply = sh.play(query, **kw)               # no UI on the Echo at all
         except sh.SpotifyError as e:
-            if "not online" not in str(e) and "not running" not in str(e):
+            why = str(e)
+            if why not in OFFLINE:                     # compared whole: another answer can contain what was asked for, and that is never logged
                 raise
-            why = str(e)                               # one of two fixed sentences, without what was asked
         else:
             if opened:
                 _keep_dashboard_front()
