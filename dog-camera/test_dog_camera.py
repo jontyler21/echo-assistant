@@ -633,6 +633,19 @@ class Service(unittest.TestCase):
             urllib.request.urlopen(req())
         self.assertEqual(e.exception.code, 409)
 
+    def test_a_website_is_refused(self):
+        srv = dc.ThreadingHTTPServer(("127.0.0.1", 0), dc.make_handler(self.svc))
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        self.addCleanup(srv.shutdown)
+        port = srv.server_address[1]
+        for path, data in (("/watch", b'{"on": false}'), ("/clip", b"{}"), ("/status", None)):
+            for headers in ({"Origin": "https://site.example"}, {"Origin": "null"}, {"Host": f"site.example:{port}"}, {"Host": "["}):
+                req = urllib.request.Request(f"http://127.0.0.1:{port}{path}", data=data, headers=headers)
+                with self.assertRaises(urllib.error.HTTPError) as e:
+                    urllib.request.urlopen(req)
+                self.assertEqual(e.exception.code, 403, (path, headers))
+        self.assertFalse(self.svc.paused)
+
     def test_http_status_and_pause(self):
         srv = dc.ThreadingHTTPServer(("127.0.0.1", 0), dc.make_handler(self.svc))
         threading.Thread(target=srv.serve_forever, daemon=True).start()

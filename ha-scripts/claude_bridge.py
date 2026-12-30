@@ -8,6 +8,7 @@ import os
 import struct
 import subprocess
 import time
+from urllib.parse import urlsplit
 from aiohttp import web
 
 CLAUDE_BIN = os.environ.get("CLAUDE_BIN", "claude")
@@ -882,10 +883,44 @@ async def post_notes_done(request):
     return web.json_response({"ok": True, "notes": notes})
 
 
+LOOPBACK_HOSTS = frozenset({"127.0.0.1", "localhost", "::1"})
+# nginx passes on the name that the dashboard was opened with, so those are the addresses of ALLOWED_ORIGINS.
+ALLOWED_HOSTS = LOOPBACK_HOSTS | {h for h in (urlsplit(o).hostname for o in ALLOWED_ORIGINS) if h}
+
+
+def _host_name(request):
+    """The host the caller asked for, without the port. A website that points its own name at this computer (DNS
+    rebinding) is same-origin for the browser and sends no Origin, but its name still stands here."""
+    try:
+        return urlsplit("//" + request.headers.get("Host", "")).hostname
+    except ValueError:
+        return None
+
+
+@web.middleware
+async def local_programs_only(request, handler):
+    """For the port that only the listener uses. Its requests have no Origin; a browser adds one to every cross-site POST."""
+    if "Origin" in request.headers or _host_name(request) not in LOOPBACK_HOSTS:
+        return web.json_response({"error": "only for programs on this computer"}, status=403)
+    return await handler(request)
+
+
+def create_local_app():
+    local = web.Application(middlewares=[local_programs_only])
+    local.router.add_post("/api/voice_state", post_voice_state)
+    local.router.add_get("/api/voice_tap", get_voice_tap)
+    local.router.add_post("/api/kitchen", post_kitchen)          # cooking mode
+    local.router.add_get("/api/kitchen_cmd", get_kitchen_cmd)
+    local.router.add_post("/api/recipe", post_recipe)
+    return local
+
+
 def create_app():
     # CORS for dashboard
     @web.middleware
     async def cors_middleware(request, handler):
+        if _host_name(request) not in ALLOWED_HOSTS:
+            return web.json_response({"error": "host not allowed"}, status=403)
         origin = request.headers.get("Origin")
         if origin is not None and origin not in ALLOWED_ORIGINS:
             return web.json_response({"error": "origin not allowed"}, status=403)
@@ -911,13 +946,7 @@ async def _serve(port=5100, voice_port=VOICE_POST_PORT):
     main = web.AppRunner(create_app())
     await main.setup()
     await web.TCPSite(main, BRIDGE_HOST, port).start()
-    local = web.Application()
-    local.router.add_post("/api/voice_state", post_voice_state)
-    local.router.add_get("/api/voice_tap", get_voice_tap)
-    local.router.add_post("/api/kitchen", post_kitchen)          # cooking mode
-    local.router.add_get("/api/kitchen_cmd", get_kitchen_cmd)
-    local.router.add_post("/api/recipe", post_recipe)
-    lr = web.AppRunner(local)
+    lr = web.AppRunner(create_local_app())
     await lr.setup()
     await web.TCPSite(lr, "127.0.0.1", voice_port).start()
     print(f"bridge on {BRIDGE_HOST}:{port}; voice_state POST on 127.0.0.1:{voice_port}", flush=True)

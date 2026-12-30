@@ -21,6 +21,8 @@ a TV, a camera and a phone page can be switched on.
   computers with a graphics card, reacted to 77 instead of 137, and missed 8 instead of 7. It still answers some talk that was not meant for it.
 - A command said in one breath with "Hey Jarvis" is no longer cut off at the front.
 - Speech recognition stays in memory, so the first command after quiet hours does not wait for the disk. A log of numbers, never words, shows what takes long.
+- The local services answer only programs on the host and the pages of the assistant, not other websites that are open in a browser there.
+- aiohttp 3.14.4, which fixes known vulnerabilities.
 
 **Tested** with every change, on fresh Ubuntu, Debian and Arch systems, with a stand-in for the Echo and computer-made speech: installing, spoken commands, updating
 and going back, restarting, a changed Echo address, uninstalling.
