@@ -7,7 +7,7 @@ are often unsure about it, and the server reports that with the choice itself: n
              that is ignored annoys more than a remark that is answered.
 
 The weights and limits were chosen with both models on about 3,100 lines (made up here, and from public collections of voice commands and of
-conversations) and scored on 970 others. docs/install.md has the numbers, tests/talk/measure.py measures again. Standard library only, no state.
+conversations) and scored on 970 others. docs/local-model.md has the numbers, tests/talk/measure.py measures again. Standard library only, no state.
 """
 import math
 import re

@@ -7,8 +7,8 @@ To update: `python3 setup/echo_setup.py update` (see [docs/install.md](docs/inst
 The first release. It is not called 1.0 yet because, as far as we know, nobody has installed it on a second computer with a second Echo.
 
 **What it is.** A voice assistant for an Echo Show 5 (first generation) that no longer runs Amazon's software. A Linux computer at home does the listening and
-the talking. Timers, reminders, lists, sticky notes, weather, news, recipes, Spotify and Home Assistant commands work without a model. Free speech, a TV,
-a camera and a phone page can be switched on.
+the talking. Timers, reminders, lists, sticky notes, weather, news and Home Assistant commands work without a model. Free speech, recipes (from Claude), Spotify,
+a TV, a camera and a phone page can be switched on.
 
 **New since the first published copy**
 

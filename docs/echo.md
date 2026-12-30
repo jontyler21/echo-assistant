@@ -1,5 +1,10 @@
 # Preparing the Echo Show 5
 
+Four parts: **1** check that yours fits, **2** unlock it and install LineageOS, **3** set it up for this project, **4** put the apps on it. Parts 1 and 2 come before
+the [install guide](install.md); that guide sends you back here for parts 3 and 4.
+
+`10.0.0.9` in the commands is an example: use your Echo's own address.
+
 **Read this first.** Replacing the Echo's software is unofficial and can go wrong.
 
 - It can leave the Echo unusable for good. Only do it with one you can afford to lose.
@@ -7,7 +12,13 @@
 - The replacement is experimental. Its author says it runs with SELinux in permissive mode and asks you **not to store sensitive data on it**.
 - This project did not make the unlock or the system, cannot support them, and does not include their files.
 
-## Which Echo
+## 1. Check that yours fits
+
+Nothing in this part changes the Echo. Stop here if one of these is not true:
+
+- [ ] The model number on the Echo is **H23K37**.
+- [ ] You know its bootloader, and the [table below](#can-yours-be-unlocked) and the newest posts say that it can be unlocked.
+- [ ] You can afford to lose it.
 
 Only the **Echo Show 5, first generation, 2019**, model **H23K37**, called "checkers". The microphone program and the screen layout were made for it. The second
 generation (2021, "cronos") and the Echo Show 8 have their own unlocks and systems and have not been tried here. The package for the wrong model leaves the
@@ -19,23 +30,6 @@ Make sure before you touch anything:
 - Find out which **bootloader** it has. This decides whether it can be unlocked at all. The [Kiosk Satellite notes][kiosk] explain how to read it without
   changing anything.
 - Until you know, keep it off your Wi-Fi, so that it does not update by itself.
-
-## Unlock and install
-
-**This project has not tested any of this section.** It is a summary, written on **2026-12-24**, of what the authors and the people in the threads say. The
-threads change weekly, so where they differ from this page, believe the newest posts there.
-
-The people who made this possible keep the only instructions you should follow. Read the whole first post and the newest pages of replies of each thread, and
-download only from the links there:
-
-1. Unlock and the recovery system (TWRP), by R0rt1z2, building on work by xyzz and k4y0z: [the unlock thread][unlock]. On that date the package was
-   amonet-checkers-v2.0.2.
-2. LineageOS 18.1 for checkers, by bengris32: [the LineageOS thread][lineage]. This assistant was used with the build of 2026-11-01, which was the
-   newest on that date. The [release page](https://github.com/amazon-oss/releases/releases) gives a sha256 checksum for each build: compare it with your file.
-
-[unlock]: https://xdaforums.com/t/unlock-root-twrp-unbrick-amazon-echo-show-5-1st-gen-2019-checkers.4762900/
-[lineage]: https://xdaforums.com/t/rom-unofficial-11-checkers-lineageos-18-1-for-the-amazon-echo-show-5-2019.4763475/
-[kiosk]: https://github.com/jxlarrea/lineageos-echo-kiosk-satellite/blob/main/docs/unlocking.md
 
 ### Can yours be unlocked?
 
@@ -56,6 +50,23 @@ The bootloader's date is the best sign people have. The sources do not agree on 
 - Nobody can promise that this is still so on the day you read it: the next update may close the hole again, and **there is no way back from an update**.
 
 So: if yours can be unlocked as it is, do not update. If it cannot, look in the newest posts for the build that Amazon sends out now before you let it update.
+
+## 2. Unlock and install LineageOS
+
+**This project has not tested any of this, nor the table above.** Both are a summary, written on **2026-12-24**, of what the authors and the people in the threads say. The
+threads change weekly, so where they differ from this page, believe the newest posts there.
+
+The people who made this possible keep the only instructions you should follow. Read the whole first post and the newest pages of replies of each thread, and
+download only from the links there:
+
+1. Unlock and the recovery system (TWRP), by R0rt1z2, building on work by xyzz and k4y0z: [the unlock thread][unlock]. On that date the package was
+   amonet-checkers-v2.0.2.
+2. LineageOS 18.1 for checkers, by bengris32: [the LineageOS thread][lineage]. This assistant was used with the build of 2026-11-01, which was the
+   newest on that date. The [release page](https://github.com/amazon-oss/releases/releases) gives a sha256 checksum for each build: compare it with your file.
+
+[unlock]: https://xdaforums.com/t/unlock-root-twrp-unbrick-amazon-echo-show-5-1st-gen-2019-checkers.4762900/
+[lineage]: https://xdaforums.com/t/rom-unofficial-11-checkers-lineageos-18-1-for-the-amazon-echo-show-5-2019.4763475/
+[kiosk]: https://github.com/jxlarrea/lineageos-echo-kiosk-satellite/blob/main/docs/unlocking.md
 
 ### Have ready
 
@@ -99,13 +110,15 @@ If you are not sure what you are looking at, leave the Echo as it is and ask in 
 
 The LineageOS thread also links Amazon's original software, in case you want to go back. The mute button is also the power button now.
 
-## Settings on the Echo
+## 3. Settings on the Echo
+
+You need `adb` on the computer for this: step 1 of the [install guide](install.md) installs it.
 
 Use the touch screen, or [scrcpy](https://github.com/Genymobile/scrcpy) from your computer.
 
 1. Join your Wi-Fi. Note the address and the Wi-Fi MAC address in Settings, About. Reserve that address in your router if you can.
 2. Settings, About, tap "Build number" seven times. In Developer options turn on **USB debugging**, **ADB over network** and **Rooted debugging**.
-3. On the computer, after step 1 of the [install guide](install.md), run each of these and accept the question on the Echo's screen ("always allow"):
+3. On the computer, run each of these and accept the question on the Echo's screen ("always allow"):
 
        adb connect 10.0.0.9:5555
        adb -s 10.0.0.9:5555 root
@@ -117,16 +130,20 @@ Use the touch screen, or [scrcpy](https://github.com/Genymobile/scrcpy) from you
 
 Until step 6 of the install guide is done, anyone on your network can try to connect to the Echo's adb port. Do this on a network you trust.
 
-## Apps
+## 4. The apps
 
-| App | For | From |
+Download these two on the computer, from their makers:
+
+| App | For | File |
 |---|---|---|
-| WallPanel 0.12.0 | shows the pages, plays the replies | <https://github.com/TheTimeWalker/wallpanel-android/releases> |
-| Home Assistant, "minimal" version | screen and volume by voice | <https://github.com/home-assistant/android/releases> |
-| Spotify | music on the Echo (optional) | an app store on the Echo |
+| [WallPanel 0.12.0](https://github.com/TheTimeWalker/wallpanel-android/releases/tag/v0.12.0) | shows the pages, plays the answers | `WallPanelApp-prod-universal-v0.12.0.apk` |
+| [Home Assistant](https://github.com/home-assistant/android/releases/latest), "minimal" version | screen and volume by voice | `app-minimal-release.apk` |
 
-In the Home Assistant app, sign in and set the device name to **Echo Show 5**: the names `notify.mobile_app_echo_show_5` and
-`sensor.echo_show_5_volume_level_music` come from it. Turn on the "Volume level music" sensor. It can only be done once Home Assistant runs (install
-guide, step 5).
+and send them to the Echo, from the folder they are in:
 
-WallPanel is set up in step 7 of the install guide.
+    adb -s 10.0.0.9:5555 install WallPanelApp-prod-universal-v0.12.0.apk
+    adb -s 10.0.0.9:5555 install app-minimal-release.apk
+
+For music, also install Spotify, from an app store on the Echo.
+
+That is all for now. Go on with [step 2 of the install guide](install.md#2-settings). Its step 7 has the settings for both apps.
