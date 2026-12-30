@@ -2,6 +2,7 @@
 """Tests for the People tab's routes: /api/people proxy, /api/map/<file> with Range, the CSP addition and the page ETag.
 A real Handler on 127.0.0.1 with a fake app and a stub people service; no network beyond loopback.
 Run: python3 -I -B test_people_routes.py"""
+import gzip
 import hashlib
 import http.client
 import json
@@ -82,7 +83,7 @@ class Routes(unittest.TestCase):
         cls.cookie = cls.auth.make_cookie()
         _, csp = pr.load_page()
         app = types.SimpleNamespace(auth=cls.auth, rl=types.SimpleNamespace(allow=lambda c, k: True, fail=lambda c: None),
-                                    hosts=set(), origins=set(), html=PAGE, csp=csp,
+                                    hosts=set(), origins=set(), html=PAGE, html_gz=gzip.compress(PAGE), csp=csp,
                                     etag='"' + hashlib.sha256(PAGE).hexdigest() + '"', b=None, ptz=None)
         cls.app = app
         H = type("H", (pr.Handler,), {"app": app})
@@ -226,10 +227,27 @@ class Routes(unittest.TestCase):
             self.assertNotIn("Content-Length", h)
         st, h, body = self.req("/", login=False, extra={"If-None-Match": '"stale"'})
         self.assertEqual((st, body), (200, PAGE))
+        self.assertNotIn("Content-Encoding", h)
         for p in ("/api/me", "/healthz", "/api/people"):       # every other route keeps no-store
             st, h, _ = self.req(p)
             self.assertEqual((st, h["Cache-Control"]), (200, "no-store"), p)
         self.assertEqual(self.req("/api/people", login=False)[1]["Cache-Control"], "no-store")
+
+    def test_page_gzip(self):
+        etag = '"' + hashlib.sha256(PAGE).hexdigest() + '"'
+        for accept in ("gzip, deflate, br, zstd", "br;q=1.0, GZIP;q=0.5", "gzip;q=0.001"):
+            st, h, body = self.req("/", login=False, extra={"Accept-Encoding": accept})
+            self.assertEqual((st, h["Content-Encoding"], h["Vary"], h["Cache-Control"], h["Content-Type"]),
+                             (200, "gzip", "Accept-Encoding", "no-cache", "text/html; charset=utf-8"), accept)
+            self.assertEqual((h["ETag"], h["Content-Length"], gzip.decompress(body)), ("W/" + etag, str(len(body)), PAGE), accept)
+            self.assertIn("default-src 'none'", h["Content-Security-Policy"])
+        st, again, body = self.req("/", login=False, extra={"Accept-Encoding": "gzip", "If-None-Match": h["ETag"]})
+        self.assertEqual((st, again["Vary"], body), (304, "Accept-Encoding", b""))
+        for accept in ("", "identity", "br", "gzip;q=0", "gzip; q=0.000", "x-gzipped"):       # not asked for: the page as it is
+            st, h, body = self.req("/", login=False, extra={"Accept-Encoding": accept})
+            self.assertEqual((st, h["ETag"], h["Vary"], body), (200, etag, "Accept-Encoding", PAGE), accept)
+            self.assertNotIn("Content-Encoding", h)
+        self.assertNotIn("Content-Encoding", self.req("/api/people", extra={"Accept-Encoding": "gzip"})[1])
 
 
 HOME = {"id": "home", "name": "Home", "lat": 50.0, "lon": 10.0, "radius": 100, "editable": False}

@@ -40,8 +40,6 @@ class _Base:
     def __init__(self):
         self._mic = bytearray()
         self._ref = bytearray()
-        self.frames = 0
-        self.ref_active_frames = 0
 
     def _frame(self, mic: bytes, ref: bytes) -> bytes:   # 320 bytes each -> 320 bytes
         return mic
@@ -56,9 +54,6 @@ class _Base:
         while len(self._mic) >= nb:
             m = bytes(self._mic[:nb]); r = bytes(self._ref[:nb])
             del self._mic[:nb]; del self._ref[:nb]
-            self.frames += 1
-            if any(r):
-                self.ref_active_frames += 1
             out += self._frame(m, r)
         return bytes(out)
 

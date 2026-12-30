@@ -21,7 +21,6 @@ import echo_ears
 import echo_lists
 import echo_local_tier
 import echo_lookup
-import echo_news
 import echo_notes
 import echo_tv
 import echo_weather

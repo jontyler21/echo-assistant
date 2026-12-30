@@ -42,8 +42,6 @@ def onn_yt_keys():
     return tuple((k, 3 if k == "HOME" else 1) for k in names[:-1]) + ((names[-1], 0),) if names else ONN_YT_KEYS
 
 
-TV_INTENTS = frozenset({"tv.power_on", "tv.power_off", "tv.youtube", "tv.key", "tv.open", "tv.search"})
-
 # Apps on the TCL (link tests with screenshots, 2026-12-03). search None = the app ignored every search link tried.
 # profile = the app can stop at "Who's watching?"; the user says "TV okay" (we cannot see the screen, so never press blind).
 APPS = {  # key: (spoken names regex, name in replies, open link, search link, profile)

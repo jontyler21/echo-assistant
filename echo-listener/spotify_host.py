@@ -976,10 +976,6 @@ def hold():
     return bool(r["was_playing"]) if "was_playing" in r else None
 
 
-def host_playing() -> bool:
-    return bool(_local("GET", "/state").get("playing"))
-
-
 def release() -> None:
     _local("POST", "/release")
 

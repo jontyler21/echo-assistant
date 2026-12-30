@@ -88,13 +88,8 @@ class WS:
 
 def hls_url(entity, token, host="127.0.0.1", port=8123, timeout=10, ws_cls=WS):
     """The HLS address of a camera's live stream, made by Home Assistant (it uses the camera login it already has)."""
-    ws = ws_cls(host, port, timeout=timeout)
+    ws = _authed(token, host, port, timeout, ws_cls)
     try:
-        if ws.recv().get("type") != "auth_required":
-            raise WSError("unexpected greeting")
-        ws.send({"type": "auth", "access_token": token})
-        if ws.recv().get("type") != "auth_ok":
-            raise WSError("Home Assistant refused the token")
         ws.send({"id": 1, "type": "camera/stream", "entity_id": entity, "format": "hls"})
         msg = ws.recv()
         if not msg.get("success"):

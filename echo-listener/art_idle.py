@@ -32,8 +32,6 @@ import os
 import re
 import time
 
-ART_URL_PATH = "/art.html"
-
 
 def parse_hours(s: str):
     """'07:00-23:00' -> (420, 1380) minutes after midnight; a bad string gives the default."""

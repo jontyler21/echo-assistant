@@ -202,7 +202,6 @@ class Steward:
         self.last_trim = -1e9
         self.last_summary = -1e9
         self.seen_kills = set()
-        self.front_pid = {}
         self.started = False
 
     # ---------- plumbing ----------

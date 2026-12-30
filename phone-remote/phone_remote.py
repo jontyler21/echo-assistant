@@ -17,6 +17,7 @@ phone. No Home Assistant token is read. No audio or camera frame is stored. Stdl
 from __future__ import annotations
 
 import base64
+import gzip
 import hashlib
 import ipaddress
 import json
@@ -107,7 +108,6 @@ CAMERA_WIDTH = _env_num("PR_CAMERA_WIDTH", 1920)      # the reader scales the pi
 CAMERA_FPS = _env_num("PR_CAMERA_FPS", 15)            # and caps the rate here (the main stream is 20 fps)
 CAMERA_QUALITY = _env_num("PR_CAMERA_QUALITY", 5)     # ffmpeg -q:v for the MJPEG (2 best .. 31 worst)
 STREAM_FPS = CAMERA_FPS
-STREAM_MAX_BACKLOG = 40   # frames (4 s) held at most while pacing; more is dropped from the front so the delay stays bounded
 STREAM_RTSP_BACKLOG = 5   # go2rtc's RTSP arrives steadily, so at most 0.5 s is held
 LIVE_FPS = float(CAMERA_FPS) if (CAM_SOURCE == "reolink" and SMOOTH_VIDEO) else 5.0                                  # the phone's live view: at most 5 frames a second
 MAX_FRAME = 4_000_000
@@ -969,6 +969,7 @@ class App:
         self.auth = core.Auth(token)
         self.rl = core.RateLimiter()
         self.html, self.csp = load_page()
+        self.html_gz = gzip.compress(self.html)       # made once: the page is the same for everyone
         self.etag = '"' + hashlib.sha256(self.html).hexdigest() + '"'
         try:
             for d in (VOICE_CMDS_DIR, LISTENER_DIR):
@@ -1141,11 +1142,15 @@ class Handler(BaseHTTPRequestHandler):
             inm = [t.strip().removeprefix("W/") for t in (self.headers.get("If-None-Match") or "").split(",")]
             if a.etag in inm:          # the page is about 1 MB with MapLibre inline: unchanged -> 304, no body
                 self.send_response(304)
-                for k, v in (("ETag", a.etag), ("Cache-Control", "no-cache"), ("X-Content-Type-Options", "nosniff")):
+                for k, v in (("ETag", a.etag), ("Cache-Control", "no-cache"), ("Vary", "Accept-Encoding"), ("X-Content-Type-Options", "nosniff")):
                     self.send_header(k, v)
                 self.end_headers()
                 return
-            return self.send(200, a.html, "text/html; charset=utf-8", {"ETag": a.etag, "Cache-Control": "no-cache"})
+            body, extra = a.html, {"ETag": a.etag, "Cache-Control": "no-cache", "Vary": "Accept-Encoding"}
+            if core.accepts_gzip(self.headers.get("Accept-Encoding")):
+                body = a.html_gz
+                extra.update({"Content-Encoding": "gzip", "ETag": "W/" + a.etag})      # weak: the same page, other bytes
+            return self.send(200, body, "text/html; charset=utf-8", extra)
         if path == "/manifest.webmanifest":
             return self.send(200, MANIFEST, "application/manifest+json")
         if path == "/icon.svg":
