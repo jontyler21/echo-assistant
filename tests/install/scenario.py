@@ -13,6 +13,8 @@ HA = f"http://{HOST}:8123"
 SETUP = ["python3", str(ROOT / "setup/echo_setup.py")]
 
 
+WAKE = {"nocti": "Okay Nocti.", "hey_jarvis": "Hey Jarvis."}
+
 GUEST = ["docker", "exec", "echo-test-guest"]
 
 
@@ -172,7 +174,7 @@ asyncio.run(main())"""
 
 
 def say(text, name):
-    wake, words = spoken("Hey Jarvis.", "wake"), spoken(text, name)
+    wake, words = spoken(WAKE[wake_word()], "wake"), spoken(text, name)
     samples = array.array("h")
     for part, pause in ((wake, 0.15), (words, 1.5)):
         with wave.open(str(part)) as w:
@@ -185,6 +187,11 @@ def say(text, name):
         w.setnchannels(1)
         w.writeframes(samples.tobytes())
     tmp.rename(SIM / "say" / f"{name}.wav")
+
+
+def wake_word():
+    """The model that the services were told to listen for."""
+    return re.search(r'^ECHO_WAKE_NAMES="?([a-z_]+)', (CONF / "echo.env").read_text(), re.M).group(1)
 
 
 def answered(text, name, check, what):
@@ -320,6 +327,7 @@ def pages():
 
 def talk():
     step("speech, through the Echo's microphone and back out of its speaker")
+    need(wake_word() == "nocti", "a new installation answers to \"Nocti\"")
     answered("Set a timer for ten minutes.", "timer", lambda: any(t["total"] == 600 for t in timers()), "a timer runs")
     notes = HOME / ".local/state/echo-notes.json"
     answered("Leave a note that the plumber is coming on Friday.", "note", lambda: "plumber" in notes.read_text().lower() if notes.exists() else False, "the note is kept")
@@ -355,7 +363,20 @@ def restarted():
     answered("Cancel all timers.", "cancel", lambda: not timers(), "the timer from before the restart is gone")
 
 
+def choose_wake_word(line, model):
+    """Change the settings as docs/options.md says. No line: settings from before there was a choice."""
+    path = CONF / "settings.toml"
+    text, n = re.subn(r"(?m)^(?:wake_word = .*\n)?(?=wake_model = )", line and line + "\n", path.read_text(), count=1)
+    need(n == 1, f"settings with {line or 'no wake_word'}")
+    path.write_text(text)
+    compose(setup("install", "--start"))
+    doctor()
+    need(wake_word() == model, f"it listens for {WAKE[model]}")
+
+
 def updated():
+    step("an installation from before there was a choice of wake words")
+    choose_wake_word("", "hey_jarvis")
     step("update to a new version")
     old, coming = version(), WORK / "coming"
     new = old.rpartition(".")[0] + "." + str(int(old.rpartition(".")[2]) + 1)
@@ -374,11 +395,16 @@ def updated():
     def patched():
         return "the next version" in sh("docker", "exec", "echo-assistant-openwakeword-1", "tail", "-n", "1", "/usr/src/wyoming_openwakeword/handler.py")
     need(new in setup("update", "--check") and version() == old, "looking names the new version and changes nothing")
-    need("Everything answers" in setup("update") and version() == new, f"{old} became {new}")
+    out = setup("update")
+    need("Everything answers" in out and version() == new, f"{old} became {new}")
+    need('yours is still "Hey Jarvis"' in out and wake_word() == "hey_jarvis", "the wake word stays, and the update says how to change it")
     need("the next version" in page.read_text() and patched(), "the Echo's pages and the wake word container are the new ones")
     need(before == [p.read_bytes() for p in mine], "settings, passwords and notes are the same")
     answered("Set a timer for five minutes.", "updated", lambda: any(t["total"] == 300 for t in timers()), "a timer runs")
     need("the newest version" in setup("update"), "a second update changes nothing")
+    choose_wake_word('wake_word = "nocti"', "nocti")
+    need("wake word" not in setup("install"), "who has chosen a wake word is not told again")
+    answered("Set a timer for eight minutes.", "changed", lambda: any(t["total"] == 480 for t in timers()), "a timer runs")
     need("Everything answers" in setup("update", "--to", old) and version() == old, f"back to {old}")
     need("the next version" not in page.read_text() and not patched(), "the pages and the container are the old ones again")
 

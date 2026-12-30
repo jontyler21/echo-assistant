@@ -975,11 +975,13 @@ class App:
                 if d not in sys.path:
                     sys.path.insert(1, d)
             import voice_commands as vc
+            from echo_wakename import NAME
+            heard = NAME.heard
         except ImportError:
-            vc = None
+            vc = heard = None
         self.vc = vc
         self.router = core.Router(backends, vc, None if STUB or os.environ.get("PR_HOME") == "off"
-                                  else pr_home.load(LISTENER_DIR, log))
+                                  else pr_home.load(LISTENER_DIR, log), heard)
         self.router_lock = threading.Lock()
         # TV tab: real HA normally; in STUB mode only when a test points PR_TV_HA_URL at a fake HA
         tv_url = os.environ.get("PR_TV_HA_URL", "")

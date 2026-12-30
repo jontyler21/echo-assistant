@@ -150,7 +150,8 @@ def _logins(v):
     return None if isinstance(v, list) and all(isinstance(x, str) and re.fullmatch(r"[^\s,\"'$`\\]+@[^\s,\"'$`\\]+", x) for x in v) else "must be a list of Tailscale logins such as you@example.com"
 
 
-WAKE_WORDS = {"hey jarvis": "hey_jarvis", "okay nocti": "okay_nocti", "nocti": "nocti"}      # setting -> model; "nocti" also hears "hey nocti", "listen, nocti" and so on
+WAKE_WORDS = {"nocti": "nocti", "okay nocti": "okay_nocti", "hey jarvis": "hey_jarvis"}      # setting -> model; "nocti" also hears "hey nocti", "listen, nocti" and so on
+WAKE_WORD_BEFORE = "hey jarvis"         # settings from before there was a choice do not name one: these people say "Hey Jarvis", and an update must not change that
 
 SCHEMA = {
     "host": {"lan_ip": _ip, "timezone": _zone, "data_dir": _path},
@@ -169,7 +170,7 @@ NEEDED_WHEN_ON = {"local_model": ("model",), "tv": ("remote_entity", "player_ent
 
 
 def load():
-    """-> (settings, list of problems). Missing values come from the example file."""
+    """-> (settings, list of problems). Missing values come from the example file, except the wake word: see WAKE_WORD_BEFORE."""
     with open(ROOT / "config" / "settings.example.toml", "rb") as f:
         cfg = tomllib.load(f)
     p = CONF / "settings.toml"
@@ -180,6 +181,7 @@ def load():
         raise Problem(f"there is no {p}; run: python3 setup/echo_setup.py init") from None
     except (tomllib.TOMLDecodeError, UnicodeDecodeError) as e:
         raise Problem(f"{p} cannot be read: {e}") from None
+    cfg["assistant"]["wake_word"] = WAKE_WORD_BEFORE            # the user's own choice, if there is one, replaces it below
     bad = []
     for sec, vals in own.items():
         if sec not in SCHEMA or not isinstance(vals, dict):
@@ -494,6 +496,19 @@ def restart_hint(todo):
         print("- Home Assistant: restart it if it is running (Settings, System, the power button)")
 
 
+def wake_word_hint(cfg):
+    """For those who installed before there was a choice, until they make one."""
+    p = CONF / "settings.toml"
+    with open(p, "rb") as f:
+        if "wake_word" in tomllib.load(f).get("assistant", {}):
+            return
+    print(f'''- the wake word: yours is still "Hey Jarvis". New installations answer to "Okay Nocti", "Hey Nocti" or just "Nocti" (NOK-tee). To change to that,
+  put   wake_word = "nocti"   under [assistant] in {p}, then run
+    python3 setup/echo_setup.py install --start
+    {' '.join(compose_command(cfg))} up -d
+  To keep "Hey Jarvis" and not see this again, put   wake_word = "{WAKE_WORD_BEFORE}"   there.''')
+
+
 def cmd_install(a):
     done = put_in_place(a)
     if done is None:
@@ -510,6 +525,7 @@ def cmd_install(a):
     if not prerequisites.lingering():
         print('- to start the services without logging in:  sudo loginctl enable-linger "$USER"')
     restart_hint(todo)
+    wake_word_hint(cfg)
     print("- then:        python3 setup/echo_setup.py doctor")
 
 
@@ -826,6 +842,7 @@ def finish_update():
     restart_hint(todo)
     if not updates.same(ROOT, note["commit"], "barge-in/spicap/spicap.c"):
         print("- the microphone program on the Echo has a new version: do step 6 of docs/install.md again")
+    wake_word_hint(cfg)
     print("- waiting until everything answers", flush=True)
     end = time.monotonic() + DOCTOR_S
     while True:

@@ -168,7 +168,8 @@ class Install(Base):
             self.assertEqual(bad, [])
             e = self.m.environment(cfg)
             return e["ECHO_WAKE_NAMES"], e["ECHO_WAKE_MODEL"]
-        self.assertEqual(env(""), ("hey_jarvis", "builtin"), "the default must stay as it was")
+        self.assertEqual(env(""), ("hey_jarvis", "builtin"), "settings from before there was a choice")
+        self.assertEqual(env('wake_word = "hey jarvis"'), ("hey_jarvis", "builtin"))
         self.assertEqual(env('wake_model = "own"'), ("hey_jarvis", "own"))
         self.assertEqual(env('wake_word = "okay nocti"'), ("okay_nocti", "own"), "the image has no model for it")
         self.assertEqual(env('wake_word = "nocti"'), ("nocti", "own"))
@@ -176,6 +177,21 @@ class Install(Base):
             self.settings(GOOD.format(d=self.d) + f"[assistant]\nwake_word = {wrong}\n")
             self.assertEqual([b for b in self.m.load()[1] if "wake_word must be one of" in b][1:], [], wrong)
             self.assertTrue(any("wake_word must be one of" in b for b in self.m.load()[1]), wrong)
+
+    def test_a_new_installation_answers_to_nocti(self):
+        (self.d / "conf/settings.toml").unlink()
+        self.go("init")
+        e = self.m.environment(self.m.load()[0] | {"host": {"lan_ip": "10.0.0.5", "timezone": "UTC", "data_dir": str(self.d)}})
+        self.assertEqual((e["ECHO_WAKE_NAMES"], e["ECHO_WAKE_MODEL"]), ("nocti", "own"))
+
+    def test_who_never_chose_a_wake_word_is_told(self):
+        out = self.go("install")
+        self.assertIn('yours is still "Hey Jarvis"', out); self.assertIn('wake_word = "nocti"', out); self.assertIn("up -d", out.split("wake word:")[1])
+        self.assertIn('ECHO_WAKE_NAMES="hey_jarvis"', (self.d / "conf/echo.env").read_text())
+        for word, model in (("hey jarvis", "hey_jarvis"), ("nocti", "nocti")):
+            self.settings(GOOD.format(d=self.d) + f'[assistant]\nwake_word = "{word}"\n')
+            self.assertNotIn("Hey Jarvis", self.go("install"))
+            self.assertIn(f'ECHO_WAKE_NAMES="{model}"', (self.d / "conf/echo.env").read_text())
 
     def test_edited_file_survives_uninstall(self):
         self.go("install"); p = self.d / "units/echo-tts.service"; p.write_text("edited")

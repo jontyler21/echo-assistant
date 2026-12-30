@@ -3,7 +3,7 @@
 Turn an old Echo Show 5 into your own voice assistant. A Linux computer in your home does the listening, the thinking and the talking; the Echo is its
 microphone, speaker and screen. Your voice is turned into text on your computer and is not sent anywhere.
 
-![Simulated demo. Jarvis is asked whether an umbrella is needed tomorrow, saves a sticky note, and reads a recipe step and starts its timer.](docs/demo/demo.webp)
+![Simulated demo. Nocti is asked whether an umbrella is needed tomorrow, saves a sticky note, and reads a recipe step and starts its timer.](docs/demo/demo.webp)
 
 *A simulation, not a recording. The screens and the answers come from this project's own code; the weather, headlines, song and recipe are made up, and no real
 Echo was used. It does not show how fast it answers. [How it was made](docs/demo/make_demo.py)*
@@ -26,7 +26,11 @@ installed this package on a second computer with a second real Echo**, so you ma
 
 ## What it does
 
-Say "Hey Jarvis", then what you want. You can interrupt an answer, and ask a follow-up without saying the name again.
+Its name is Nocti (say NOK-tee). Say "Okay Nocti", "Hey Nocti", "Listen, Nocti" or just "Nocti", then what you want. You can interrupt an answer, and ask a
+follow-up without saying the name again.
+
+The name is new, and [we trained its wake word ourselves](wake-training/README.md). So far it was tested with computer-made voices only: no person has tried it with a
+real Echo yet. "Okay Nocti" was heard best. If it does not hear you well, [one setting](docs/options.md#the-wake-word) changes it to "Hey Jarvis", which has been used every day.
 
 **Works after the installation:**
 
@@ -66,7 +70,7 @@ It is **not** a voice satellite for Home Assistant's own Assist. It uses Home As
 1. **[Prepare the Echo](docs/echo.md).** Check that yours fits, unlock it, install LineageOS. This is the hard and risky part, and it belongs to other projects.
 2. **[Install on the computer](docs/install.md).** Eight steps with commands to copy. The installer never uses root, shows what it will write, and does not replace files that
    it did not write unless you tell it to.
-3. **Say "Hey Jarvis, what time is it?"**
+3. **Say "Okay Nocti, what time is it?"**
 
 Stuck? [docs/troubleshooting.md](docs/troubleshooting.md), or open an [issue](https://github.com/jontyler21/echo-assistant/issues). To
 [update](docs/install.md#update) or [remove](docs/install.md#remove) it later takes one or two commands. [CHANGELOG.md](CHANGELOG.md) says what is new.
@@ -75,7 +79,7 @@ Stuck? [docs/troubleshooting.md](docs/troubleshooting.md), or open an [issue](ht
 
 - Sound is recognised on your computer. What you say is not kept unless you switch that on.
 - The Echo cannot search your files. It reads and writes only its own notes, lists, timers and reminders.
-- Weather, news, music, web search and recipes contact those services. With Claude on, the text of questions that Jarvis cannot answer itself goes to Anthropic.
+- Weather, news, music, web search and recipes contact those services. With Claude on, the text of questions that Nocti cannot answer itself goes to Anthropic.
 - Home Assistant is reachable from your whole network, as always, and LineageOS on the Echo has weaker protection than a phone. Do not put accounts you care about on it.
 
 [All of it: what is stored, for how long, and which ports are open](docs/privacy.md)
@@ -91,7 +95,7 @@ Copyright (c) 2026 jontyler21. **You can see the source, but this is not open so
 Installing it and setting it up need no changes to these files. Questions and problem reports are welcome as issues. Please do not send code changes: the licence does
 not allow making them.
 
-Parts made by others keep their own licences, which [THIRD_PARTY.md](THIRD_PARTY.md) lists; nothing here limits what those allow. The "Hey Jarvis" wake word model
-comes from openWakeWord and is for noncommercial use only (CC BY-NC-SA 4.0). It is downloaded at setup, not included.
+Parts made by others keep their own licences, which [THIRD_PARTY.md](THIRD_PARTY.md) lists; nothing here limits what those allow. The "Hey Jarvis" wake word model,
+which you can choose instead of ours, comes from openWakeWord and is for noncommercial use only (CC BY-NC-SA 4.0). It is downloaded at setup either way, not included.
 
 This project has nothing to do with Amazon, and none of the companies and projects named here endorse it. There is no warranty of any kind.

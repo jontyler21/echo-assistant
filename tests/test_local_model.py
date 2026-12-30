@@ -279,7 +279,7 @@ class Command(unittest.TestCase):
         for mode, word in (("silent", "right action"), ("crash", "cannot load this model")):
             self.env(FAKE_MODE=mode)
             out = self.go("model", "--yes")
-            self.assertIn(word, out); self.assertIn("No local model was switched on", out); self.assertIn("Jarvis still works", out)
+            self.assertIn(word, out); self.assertIn("No local model was switched on", out); self.assertIn("The assistant still works", out)
             self.assertEqual(self.settings.read_text(), before); self.assertFalse((self.d / "conf/local-model.json").exists())
 
     def test_a_weak_computer_is_told_so_and_downloads_no_model(self):

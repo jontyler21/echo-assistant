@@ -41,7 +41,7 @@ SCREEN = (960, 480)                             # the Echo Show 5
 STRIP = 92                                      # height of the strip below the screen
 FPS = 6
 NOW = dt.datetime(2026, 10, 17, 17, 24, tzinfo=dt.timezone.utc)       # the day in the pictures: a Saturday, shortly before sunset
-WAKE = "Hey Jarvis"
+WAKE, NAME = "Okay Nocti", "Nocti"
 
 HEADLINES = (
     "Example headline: a new telescope takes its first picture",
@@ -69,7 +69,7 @@ iframe{{display:block;border:0;width:{SCREEN[0]}px;height:{SCREEN[1]}px}}
 #strip div{{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;height:32px}} #strip .y{{padding-right:380px}}
 #sim{{position:absolute;right:20px;top:12px;font-size:16px;color:#B9BFCC}}
 </style><iframe id="screen" src="about:blank"></iframe><div id="strip"><div class="y"><b>You</b><span id="you"></span></div>
-<div class="j"><b>Jarvis</b><span id="jarvis"></span></div><p id="sim">Simulated: real screens, made-up data, no Echo</p></div></html>"""
+<div class="j"><b>{NAME}</b><span id="answer"></span></div><p id="sim">Simulated: real screens, made-up data, no Echo</p></div></html>"""
 
 
 def shifted_clock(offset_ms):
@@ -284,8 +284,8 @@ class Listener:
             return self.timers.handle(vi, va)
         raise RuntimeError(f"nothing in echo-listener understood {text!r}")
 
-    async def strip(self, you, jarvis):
-        await self.browser.js(f"document.getElementById('you').textContent={json.dumps(you)};document.getElementById('jarvis').textContent={json.dumps(jarvis)}")
+    async def strip(self, you, answer):
+        await self.browser.js(f"document.getElementById('you').textContent={json.dumps(you)};document.getElementById('answer').textContent={json.dumps(answer)}")
 
     async def turn(self, text, wake=True, hold=2.8):
         """One request, at the pace of a real one."""

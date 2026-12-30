@@ -1,6 +1,6 @@
 # A local model
 
-Without a model, Jarvis understands a fixed set of phrases and what Home Assistant understands. A local model lets you say it in your own words: it decides what
+Without a model, the assistant understands a fixed set of phrases and what Home Assistant understands. A local model lets you say it in your own words: it decides what
 you want and which action to take, answers simple questions itself, and stays quiet when you were not talking to it. It runs on your computer and is optional.
 
     python3 setup/echo_setup.py model
@@ -40,7 +40,7 @@ Measured in December 2026.
   it with `--choose nemotron-3.5-bolt-e4b`. A real small computer is probably slower than its imitation.
 - **Not tried:** AMD and Intel graphics cards, older or smaller NVIDIA cards, and AMD processors. The test on your computer decides there, as everywhere.
 - **No model is perfect at staying quiet.** With the follow-up microphone open, the models alone take about four in ten remarks between people for a request.
-  So Jarvis also looks at how unsure the model was and how the sentence is worded, and stays silent when the two together speak against a request. Measured on GitHub's test
+  So the assistant also looks at how unsure the model was and how the sentence is worded, and stays silent when the two together speak against a request. Measured on GitHub's test
   computers with 320 remarks and 650 requests that were not used to build this:
 
   | | reacted to a remark: model alone | now | missed a request: model alone | now |
@@ -48,5 +48,5 @@ Measured in December 2026.
   | Gemma 4 E2B | 128 of 320 | 34 | 36 of 650 | 29 |
   | Nemotron 3.5 Bolt E4B | 137 of 320 | 77 | 7 of 650 | 8 |
 
-  A typical answer took less than 0.1 seconds longer. These were typed sentences, not recordings of a real room. After a tap on the screen, or with "Jarvis" in the
+  A typical answer took less than 0.1 seconds longer. These were typed sentences, not recordings of a real room. After a tap on the screen, or with its name in the
   sentence, the model decides alone. `python3 tests/talk/measure.py --help` says how to measure again.

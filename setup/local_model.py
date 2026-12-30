@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The local model that decides what Jarvis does: which one suits this computer, fetching it, testing it, running it.
+"""The local model that decides what the assistant does: which one suits this computer, fetching it, testing it, running it.
 echo_setup.py's "model" command uses it; echo-model.service calls `local_model.py warm PORT` after each start. Standard library only.
 
 What suits a computer is settled in two steps. A rule over memory, processor and graphics card names the candidates, best first. Then
@@ -281,7 +281,7 @@ ACTIONS_OK, TALK_OK, TYPICAL_S, SLOW_S = 0.85, 0.6, 4.0, 8.0
 
 
 def verdict(r):
-    """'' when the model is good enough to decide what Jarvis does, or why not."""
+    """'' when the model is good enough to decide what the assistant does, or why not."""
     if r.actions < ACTIONS_OK * r.actions_of:
         return f"it chose the right action for only {r.actions} of {r.actions_of} requests"
     if r.talk < TALK_OK * r.talk_of:
@@ -504,7 +504,7 @@ def command(a, cfg, conf, write, say=print):
         say(f"{p.model.title} is set up. Start it with: python3 setup/echo_setup.py install --start")
         return True
     say("No local model was switched on." + (" The ones that fit were declined or did not pass the test." if good else " This computer is not strong enough for one that decides reliably.")
-        + "\nJarvis still works: fixed phrases and Home Assistant, and Claude for questions if you switch it on.")
+        + "\nThe assistant still works: fixed phrases and Home Assistant, and Claude for questions if you switch it on.")
     return False
 
 
@@ -518,7 +518,7 @@ def run_again(cfg, say, quick):
     port = cfg["local_model"]["port"]
     if not cfg["local_model"]["enabled"] or not healthy(port):
         raise Problem(f"no local model answers on port {port}; set one up with: python3 setup/echo_setup.py model")
-    say("testing the running model with every made-up request; Jarvis is slower to answer while this runs")
+    say("testing the running model with every made-up request; the assistant is slower to answer while this runs")
     r = examine(port, quick, say)
     report(r, say)
     say("It passes." if not verdict(r) else "It does not pass: " + verdict(r))

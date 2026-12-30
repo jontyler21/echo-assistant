@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The container file: speech recognition stays in memory, so the first "hey jarvis" after quiet hours does not wait for the disk; and the wake word
+"""The container file: speech recognition stays in memory, so the first command after quiet hours does not wait for the disk; and the wake word
 model is the one the settings name."""
 import sys
 import unittest

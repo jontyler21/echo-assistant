@@ -16,7 +16,9 @@ Start with `python3 setup/echo_setup.py doctor`. Each line that says FAIL names 
 | "files are v... already, but not everything runs on them yet" | an update stopped halfway. The reason is above that line; run `update` again when it is solved, or go back with the command it names |
 | "these files of the project were edited" | an update would overwrite them. The message has the command that puts the project's own files back |
 | the Echo is not connected | the Echo is off, has a new address (set `mac`, and it is followed), or "ADB over network" was switched off. Run `adb connect` with its address and look at the Echo's screen for a question |
-| "Hey Jarvis" does nothing | `spicap` is missing on the Echo; another app than WallPanel is in front (the microphone is paused then); or music is louder than the wake word |
+| the wake word does nothing | you say another one than `wake_word` in the settings: installations from before there was a choice answer to "Hey Jarvis", newer ones to "Nocti"; `spicap` is missing on the Echo; another app than WallPanel is in front (the microphone is paused then); or music is louder than the wake word |
+| it hears "Nocti" only now and then | put "okay" in front, which was heard best in our tests. Or [go back to "Hey Jarvis"](options.md#the-wake-word) |
+| after changing `wake_word`, neither name works | the wake word container still has the old model: run the `docker compose` command that `install` prints |
 | it hears you but does not answer aloud | the voice service, WallPanel's MQTT password, or the Echo's volume |
 | the page is there but buttons do nothing | "Ignore SSL errors" is off in WallPanel, or the Echo's address is not the one in the settings |
 | weather or room temperature is empty | the token, or the entity names in the settings |

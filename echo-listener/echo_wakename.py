@@ -1,6 +1,7 @@
-"""The name the assistant answers to: "Hey Jarvis" (the default), "Okay Nocti", "Nocti", or the last two together.
+"""The name the assistant answers to: "Nocti" (new installations), only "Okay Nocti", those two together, or "Hey Jarvis".
 
-ECHO_WAKE_NAMES lists the wake word models to listen for, separated by commas; setup writes it from [assistant] wake_word. Each is the name of a model
+ECHO_WAKE_NAMES lists the wake word models to listen for, separated by commas; setup writes it from [assistant] wake_word. Without it the name is
+"Hey Jarvis", which was the only one before there was a choice. Each is the name of a model
 file, see wake-training/. "nocti" was trained with many openings in front of the name ("hey", "okay", "listen", "good morning") and with none.
 
 Some thirty places know how the speech model writes "Jarvis" and leave it out of a command. So that they all know "Nocti" too, a transcript has "Nocti"

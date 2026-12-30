@@ -101,6 +101,8 @@ class Update(Release):
         order = [calls.index(x) for x in ("uv pip sync", "up -d", "restart openwakeword", "--user restart echo-listener.service")]
         self.assertEqual(order, sorted(order), calls)
         self.assertNotIn("microphone program", out)
+        self.assertIn('yours is still "Hey Jarvis"', out, "the settings here are from before there was a choice")
+        self.assertIn('ECHO_WAKE_NAMES="hey_jarvis"', (self.d / "conf/echo.env").read_text())
         self.assertIn("newest", self.go("update"))
 
     def test_an_update_that_broke_off_is_finished_by_the_same_command(self):

@@ -18,15 +18,15 @@ run_container = true             # false = you already run Home Assistant on thi
 config_dir = "~/.local/share/echo-assistant/homeassistant"    # its configuration folder (the one with configuration.yaml)
 weather_entity = "weather.home"
 calendar_entity = ""             # such as "calendar.family"; empty = no calendar answers
-light_entity = ""                # one light for "good night", "movie mode" and "bright lights"; empty = Jarvis says no light is set up
+light_entity = ""                # one light for "good night", "movie mode" and "bright lights"; empty = the assistant says that no light is set up
 notify_service = ""              # such as "mobile_app_my_phone", for alerts; empty = no phone alerts
 # up to two indoor climate entities for the home page
 climate = []                     # such as [{ entity = "climate.hall", label = "Hall" }]
 
 [assistant]
 spoken_ack = "Yes?"              # said after the wake word; empty = silent
-wake_word = "hey jarvis"         # still experimental: "nocti" (alone, or behind "hey", "okay", "listen" and the like) or only "okay nocti": see wake-training/README.md
-wake_model = "builtin"           # for "hey jarvis" only: "own" = this project's own model for it, still experimental too
+wake_word = "nocti"              # behind "okay", "hey", "listen" and the like, or alone. Or "okay nocti": that phrase only. Or "hey jarvis". See docs/options.md
+wake_model = "builtin"           # for "hey jarvis" only: "own" = this project's own model for it, still experimental
 conversation = true              # keep the microphone open after a reply, so follow-ups need no wake word
 followup_seconds = 8
 spotify_device = "Echo Show 5"   # the Echo's name in Spotify Connect

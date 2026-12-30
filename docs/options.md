@@ -1,10 +1,27 @@
-# Optional parts
+# Settings and optional parts
 
-Everything here is off until you switch it on. Get the basic installation working first, then add one part at a time.
+Get the basic installation working first, then change one thing at a time. Apart from the wake word, everything here is off until you switch it on.
 
 Settings are in `~/.config/echo-assistant/settings.toml`; the comments there explain each line. After changing them:
 
     python3 setup/echo_setup.py install --start
+
+## The wake word
+
+| `wake_word` under `[assistant]` | You say |
+|---|---|
+| `"nocti"`, in new installations | "Okay Nocti", "Hey Nocti", "Listen, Nocti", most other openings, or just "Nocti" (NOK-tee) |
+| `"okay nocti"` | "Okay Nocti" only |
+| `"hey jarvis"`, if the line is missing | "Hey Jarvis" |
+
+The assistant calls itself by the name in it. After a change, run `install --start` and then the `docker compose` command that it prints: the container
+needs the other model.
+
+"Nocti" was tested with computer-made voices only. In a quiet room each was heard more than 90 times in 100. With some noise, "Okay Nocti" was heard 88 times in 100, "Hey
+Jarvis" 83, and "Hey Nocti" and "Nocti" alone 62 and 66. Words that begin like it, such as "okay, knocking", sometimes wake it.
+[All numbers](../wake-training/README.md)
+
+## Parts to switch on
 
 **Free speech.** `python3 setup/echo_setup.py model` finds a model that suits this computer: [local-model.md](local-model.md).
 

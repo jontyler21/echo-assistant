@@ -31,7 +31,7 @@ These are separate programs and files that your computer fetches from their publ
 | Gemma 4 E2B by Google (local model, 3.3 GB), only if you accept it | Google's Hugging Face repository, one fixed commit | Apache 2.0 | checksum in `setup/local_model.py`, the one Hugging Face shows for it |
 | Nemotron 3.5 Bolt E4B by NVIDIA, made from Google's Gemma 4 (local model, 6.2 GB), only if you accept it | NVIDIA's Hugging Face repository, one fixed commit | OpenMDW 1.1; Gemma 4 is Apache 2.0 | checksum in `setup/local_model.py`, the one Hugging Face shows for it |
 | YAMNet by Google (sound classes, 4 MB) | Google's MediaPipe model storage | Apache 2.0 | checksum in `setup/echo_setup.py` |
-| `hey_jarvis` wake word, from openWakeWord by David Scripka | inside the `rhasspy/wyoming-openwakeword` image | **CC BY-NC-SA 4.0: not for commercial use** | image digest |
+| `hey_jarvis` wake word, from openWakeWord by David Scripka; used only with `wake_word = "hey jarvis"`, but always downloaded | inside the `rhasspy/wyoming-openwakeword` image | **CC BY-NC-SA 4.0: not for commercial use** | image digest |
 | the sound models under every openWakeWord wake word: `embedding_model` by Google, `melspectrogram` by David Scripka | inside the same image | Apache 2.0 for Google's model, as openWakeWord's README says; see [wake-training](wake-training/README.md#licences) | image digest |
 | hls.js 1.5.20 (plays news videos on the Echo's page) | cdnjs.cloudflare.com, when a video is opened | Apache 2.0 | checksum in `web/dashboard.html` |
 | Python packages | PyPI | each package's own. phonemizer and espeak-ng, which the voice uses, are GPL 3.0 | the `.lock` files, with hashes |
@@ -42,6 +42,6 @@ show that a file has not changed since then, not who made it.
 
 ## What this means for you
 
-Using it at home is fine under all of these. Selling it, or a device with it, is not possible with this wake word model.
-The project's own models (`wake_model = "own"`, or another `wake_word`; experimental) were made without non-commercial material: [wake-training](wake-training/README.md) lists what went in, with credits. Passing on a bundle that
+Using it at home is fine under all of these. Selling it, or a device with it, is not possible with the `hey_jarvis` model,
+which the container has inside even when it is not used. The project's own models ("Nocti", "Okay Nocti", and "Hey Jarvis" with `wake_model = "own"`) were made without non-commercial material: [wake-training](wake-training/README.md) lists what went in, with credits. Passing on a bundle that
 contains the voice packages brings the GPL's conditions with it; this repository only tells your computer to download them.

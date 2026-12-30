@@ -20,6 +20,7 @@
 | `barge-in/` | echo cancelling, and `spicap`, the small program that reads the microphones on the Echo |
 | `echo-adb/`, `lan-hardening/` | the connection to the Echo and its firewall rules |
 | `echo-ops/` | health alerts, screen brightness, paintings for the idle page, wake word patch |
+| `wake-training/` | how the "Nocti" wake word was trained and tested |
 | `phone-remote/`, `dog-camera/` | the optional phone page and camera |
 | `docs/demo/` | the simulated pictures, and the program that makes them |
 
@@ -39,7 +40,7 @@
 and `update` were tried on 2026-12-25 and 2026-12-27 in fresh containers on GitHub's two-core computers, with the same stand-in. Systems made from these three get
 the same advice from the installer.
 
-**Not tested at all:** a complete installation by somebody else on a second computer with a second Echo; any other Linux; the TV, camera and phone parts with other
+**Not tested at all:** the "Nocti" wake word with real people, a real Echo or a real television (the daily use above was with "Hey Jarvis"); a complete installation by somebody else on a second computer with a second Echo; any other Linux; the TV, camera and phone parts with other
 people's devices. The unlocking steps belong to other projects and were not tested here.
 
 ## Running the tests

@@ -89,7 +89,7 @@ Then
 
 This downloads about 1 GB, and checks every file. If the connection is cut or you press Ctrl-C, run the same command again.
 
-**Optional, now or later:** a [local model](local-model.md), so that Jarvis understands your own words and not only fixed phrases. It needs about 8 GB of memory in all,
+**Optional, now or later:** a [local model](local-model.md), so that the assistant understands your own words and not only fixed phrases. It needs about 8 GB of memory in all,
 and the command tests whether your computer is fast enough:
 
     python3 setup/echo_setup.py model
@@ -173,16 +173,17 @@ Make WallPanel the home app when Android asks.
 
 **You should see** a list of lines that start with `ok`, and `ALL PASS` at the end. Then say:
 
-> Hey Jarvis, what time is it?
+> Okay Nocti, what time is it?
 
-Something says `FAIL`, or Jarvis stays quiet? See [troubleshooting.md](troubleshooting.md).
+Something says `FAIL`, or it stays quiet? See [troubleshooting.md](troubleshooting.md). You say it NOK-tee; "Hey Nocti", "Listen, Nocti" and just "Nocti" work too, and
+[another setting](options.md#the-wake-word) brings back "Hey Jarvis".
 
 **Next:** switch on Spotify, recipes, a calendar and more in [options.md](options.md).
 
 ## Change, update, remove
 
 After changing the settings: `python3 setup/echo_setup.py install --start`. It restarts the services and reloads the pages. It also says when Home
-Assistant needs a restart. After changing `lan_ip` or the folders, run the `docker compose` command it prints as well.
+Assistant needs a restart. After changing `lan_ip`, the wake word or the folders, run the `docker compose` command it prints as well.
 
 ### Update
 
@@ -191,10 +192,14 @@ Assistant needs a restart. After changing `lan_ip` or the folders, run the `dock
 
 The first command only says whether there is a newer release and where to read what is new. The second one gets it and does everything it needs: packages,
 models, files, containers, restarting the services, and at the end the `doctor`. Your settings, passwords, notes, lists and Home Assistant's data stay
-as they are. Jarvis does not answer for a minute or so meanwhile. Nothing updates by itself, and nothing looks for updates in the background.
+as they are. The assistant does not answer for a minute or so meanwhile. Nothing updates by itself, and nothing looks for updates in the background.
 
 - If it stops halfway, run it again: it goes on where it stopped.
 - To go back: `python3 setup/echo_setup.py update --to v0.9.0`, with the version you had. 0.9.0 is the oldest one that can do this.
+- It does not change what you say to wake it. If you installed when "Hey Jarvis" was the only wake word, that stays, and the update tells you how to
+  [change to "Nocti"](options.md#the-wake-word).
+- A version from before there was a choice does not know the setting `wake_word`. To go back to one, first remove the lines `wake_word` and `wake_model` from
+  `settings.toml`; it listens for "Hey Jarvis".
 - It refuses when files in this folder were edited, and names them.
 - If it says that the local model was not set up on this computer, run `model` and then `update` again.
 

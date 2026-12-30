@@ -19,6 +19,7 @@ sys.path.insert(0, HERE)
 sys.path.insert(1, "/opt/echo-assistant/echo-listener")
 import pr_core as core  # noqa: E402
 import voice_commands as vc  # noqa: E402
+from echo_wakename import NOCTI, WakeName  # noqa: E402
 
 
 class TokenFile(unittest.TestCase):
@@ -217,6 +218,12 @@ class Routing(unittest.TestCase):
         self.assertEqual(f.calls, [("music", "next")])
         (rep, lab), f = self.r("play the red hot chili peppers")
         self.assertEqual(f.calls[0][0], "play")
+
+    def test_the_name_in_front(self):
+        for text in ("Hey Nocti, next song.", "Nocti, next song", "Listen, Nocti. Next song."):
+            f = Fake()
+            core.Router(f, vc, heard=WakeName(NOCTI).heard).handle(text)
+            self.assertEqual(f.calls, [("music", "next")], text)
 
     def test_volume_goes_through_cap_path(self):
         (rep, lab), f = self.r("turn the music up")

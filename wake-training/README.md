@@ -1,7 +1,7 @@
 # Our own wake word models
 
-The assistant normally listens with the `hey_jarvis` model of [openWakeWord](https://github.com/dscripka/openWakeWord), which may not be used
-commercially (CC BY-NC-SA 4.0). This folder trains others from material without that limit. The results are in `echo-ops/containers/wake-model/own/`:
+New installations listen for "Nocti" with a model of our own. The other choice, the `hey_jarvis` model of
+[openWakeWord](https://github.com/dscripka/openWakeWord), may not be used commercially (CC BY-NC-SA 4.0). This folder trains models from material without that limit. The results are in `echo-ops/containers/wake-model/own/`:
 
 | Say | Model |
 |---|---|
@@ -9,17 +9,17 @@ commercially (CC BY-NC-SA 4.0). This folder trains others from material without 
 | "Okay Nocti" (NOK-tee) | `okay_nocti.tflite` |
 | "Nocti", alone or behind any opening: "Hey Nocti", "Listen, Nocti", "Good morning, Nocti" | `nocti.tflite` |
 
-**They are experimental and switched off.** They were tested with synthetic voices and in simulated rooms, "Hey Jarvis" also with recordings of real people
+**They are young.** They were tested with synthetic voices and in simulated rooms, "Hey Jarvis" also with recordings of real people
 saying "Jarvis". No person has tried them in front of an Echo.
 
-## Try one
+## Choose one
 
-1. In `~/.config/echo-assistant/settings.toml`, under `[assistant]`, set `wake_word = "nocti"`, or `"okay nocti"` to have it answer to that phrase
-   only. For our own model of "Hey Jarvis", set `wake_model = "own"` instead.
-2. Run `python3 setup/echo_setup.py install`, then the "containers" command it prints.
-3. Say it from the places you normally use, with the television on and off. To go back, set `wake_word = "hey jarvis"` and `wake_model = "builtin"`, and repeat step 2.
+1. In `~/.config/echo-assistant/settings.toml`, under `[assistant]`, set `wake_word` to `"nocti"`, to `"okay nocti"` to have it answer to that phrase
+   only, or to `"hey jarvis"`. With "Hey Jarvis", `wake_model = "own"` takes our model instead of openWakeWord's.
+2. Run `python3 setup/echo_setup.py install --start`, then the "containers" command it prints.
+3. Say it from the places you normally use, with the television on and off.
 
-With another wake word the assistant also calls itself Nocti.
+The assistant calls itself by the name in its wake word.
 
 ## "Okay Nocti" and "Nocti" compared with "Hey Jarvis"
 
@@ -30,7 +30,7 @@ Each cell is what the model alone gives / what is left after the check.
 
 | You say | Setting | Quiet | Some noise | Noisy room |
 |---|---|---|---|---|
-| "Hey Jarvis" | current model | 99 / 98 % | 93 / 83 % | 63 / 41 % |
+| "Hey Jarvis" | openWakeWord's model | 99 / 98 % | 93 / 83 % | 63 / 41 % |
 | "Hey Jarvis" | our model | 99 / 98 % | 93 / 79 % | 75 / 49 % |
 | "Okay Nocti" | `okay nocti` | 100 / 100 % | 96 / 86 % | 80 / 65 % |
 | "Okay Nocti" | `nocti` | 100 / 100 % | 97 / 88 % | 71 / 62 % |
@@ -48,12 +48,12 @@ Each cell is what the model alone gives / what is left after the check.
 
 | ... and a command in the same breath | Setting | Quiet | Some noise | Noisy room |
 |---|---|---|---|---|
-| "Hey Jarvis" | current model | 100 / 96 % | 93 / 75 % | 79 / 50 % |
+| "Hey Jarvis" | openWakeWord's model | 100 / 96 % | 93 / 75 % | 79 / 50 % |
 | "Okay Nocti" | `okay nocti` | 100 / 100 % | 100 / 100 % | 82 / 75 % |
 | "Okay Nocti" | `nocti` | 100 / 100 % | 96 / 96 % | 71 / 68 % |
 | "Nocti" | `nocti` | 86 / 79 % | 71 / 54 % | 39 / 29 % |
 
-Woken by mistake in 15.7 hours of speech, music and noise: "Hey Jarvis" 16 / 0 (current model) and 19 / 1 (ours), `okay nocti` 13 / 0, `nocti` 38 / 1.
+Woken by mistake in 15.7 hours of speech, music and noise: "Hey Jarvis" 16 / 0 (openWakeWord's model) and 19 / 1 (ours), `okay nocti` 13 / 0, `nocti` 38 / 1.
 
 - **`nocti` takes the name with whatever is said in front of it**: it learned twenty openings and the name alone. "Wake up" and "oh" were kept out of training, to see
   what an unknown opening does: the model hears them, but "oh, not ..." and "oh no" are too common in ordinary talk for the check to accept.
@@ -66,11 +66,11 @@ Woken by mistake in 15.7 hours of speech, music and noise: "Hey Jarvis" 16 / 0 (
   speech recognition wrote for the test voices. So the numbers after the check are somewhat too good; those of the models alone are not affected.
 - The false wakes are too few to rank the wake words. Real television, conversation and people were not tested.
 
-## "Hey Jarvis": our model and the current one
+## "Hey Jarvis": our model and openWakeWord's
 
 The models alone, without the check, at the assistant's threshold (0.5), on voices, rooms, noise and recordings that were not used in training. `results.json` has all numbers.
 
-| It should wake | current | own |
+| It should wake | openWakeWord's | ours |
 |---|---|---|
 | Synthetic "hey" + real person's "Jarvis", quiet (380 clips) | 93.4% | 93.7% |
 | the same, in a room with some noise | 83.2% | 90.0% |
@@ -79,7 +79,7 @@ The models alone, without the check, at the assistant's threshold (0.5), on voic
 | the same, in a room with some noise | 92.7% | 92.7% |
 | the same, in a noisy room | 63.4% | 75.0% |
 
-| It should stay quiet | current | own |
+| It should stay quiet | openWakeWord's | ours |
 |---|---|---|
 | People reading English, 6.7 hours | 3 wakes | 6 wakes |
 | The same speech over music, like a television, 6.7 hours | 13 wakes | 13 wakes |
@@ -92,7 +92,7 @@ The models alone, without the check, at the assistant's threshold (0.5), on voic
 - The test speech is people reading sentences aloud (FLEURS). It includes recordings whose speakers may also be in the training part, because FLEURS does not
   say who is speaking; no sentence is in both. Real television and real conversation were not tested.
 - Our model's scores lie closer to 0.5 than the other's. Raising the threshold would make it miss far more.
-- In the assistant's own container it loads, reports its scores, and reacts at the same moment as the current model (median difference 0 ms).
+- In the assistant's own container it loads, reports its scores, and reacts at the same moment as openWakeWord's (median difference 0 ms).
 
 ## Licences
 
@@ -111,7 +111,7 @@ allow commercial use. Checked at the sources on 2026-12-27.
 These recordings and voices were changed (cut, mixed, echoed) for training. Their makers do not endorse this project.
 
 - **The usual recipe is not clean.** It uses Piper's `libritts_r medium` voice, which was fine-tuned from `lessac`, whose recordings are licensed for research.
-  Many other Piper voices descend from `lessac` or from `ryan` (CC BY-NC-SA), so they were left out. The current openWakeWord model was not used to label or
+  Many other Piper voices descend from `lessac` or from `ryan` (CC BY-NC-SA), so they were left out. The openWakeWord model was not used to label or
   filter anything either.
 - **One loose end.** openWakeWord's README gives Google's model as Apache 2.0, and also says that the models it includes are non-commercial. We read the second
   as meaning its wake words. Ask its author before selling anything that contains these files.

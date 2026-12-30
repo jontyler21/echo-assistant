@@ -324,16 +324,18 @@ class Router:
     phone_remote.py, or a fake in tests) with: music(cmd)->str, play(query, raw)->str,
     spotify_pending()->bool, spotify_followup(text)->str|None, volume(direction|set, level)->str,
     dog_status()->dict|None,
-    dog_switch(on)->None. `vc` is the voice_commands module."""
+    dog_switch(on)->None. `vc` is the voice_commands module.
+    `heard` turns the assistant's name in a transcript into the one the rules know (echo_wakename.NAME.heard)."""
 
-    def __init__(self, backends, vc, home=None):
+    def __init__(self, backends, vc, home=None, heard=None):
         self.b = backends
         self.vc = vc
         self.home = home          # pr_home.Home or None: TV, shopping list, scenes (same matchers as the Echo)
+        self.heard = heard or (lambda text: text)
         self.last_said = ""
 
     def handle(self, text: str):
-        text = (text or "").strip()
+        text = self.heard((text or "").strip())
         if not text:
             return "I did not hear anything.", "empty"
         reply, label = self._handle(text)
